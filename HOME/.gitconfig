@@ -1,6 +1,6 @@
 [core]
     filemode = false
-    pager = delta
+    pager = less -R
     autocrlf = input
     editor = nvim
 [user]
