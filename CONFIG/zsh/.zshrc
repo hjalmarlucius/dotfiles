@@ -64,11 +64,11 @@ zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 # --- catai ---
 # --- catai wrapper & completion (must be AFTER compinit) ---
 catai_run() {
-  if [[ " $* " == *" -i "* || " $* " == *" -y "* ]]; then
-    local cmd
-    cmd="$(command catai --print-cmd "$@")" && [[ -n "$cmd" ]] && print -z "$cmd"
-  else
-    command catai "$@"
+  local cmd
+  # Capture just the editable picker command. File dumps and help go to stdout.
+  { cmd="$(command catai --command-fd 3 "$@" 3>&1 >&4)" } 4>&1 || return
+  if [[ -n "$cmd" ]]; then
+    print -z "$cmd"
   fi
 }
 alias catai='noglob catai_run'

@@ -63,6 +63,8 @@ class Config:
     dirty: bool
     interactive: bool
     yazi: bool
+    exclusions: list[str]
+    command_fd: int | None
     print_cmd: bool
 
 
@@ -163,19 +165,14 @@ def parse_args(argv: Sequence[str] | None = None) -> Config:
         help="Print selected command instead of executing (used by zsh print -z)",
     )
 
+    parser.add_argument("--command-fd", type=int, help=argparse.SUPPRESS)
     ns = parser.parse_args(argv)
 
-    exclude_globs: GlobList = [f"--glob={g}" for g in DEFAULT_IGNORES]
-    for ex in ns.exclude:
-        exclude_globs.extend(expand_exclude(ex))
-
-    targets: PathList = []
-    for target in ns.targets:
-        match target:
-            case s if s.startswith("!"):
-                exclude_globs.extend(expand_exclude(s[1:]))
-            case s:
-                targets.append(s)
+    exclusions = ns.exclude + [t[1:] for t in ns.targets if t.startswith("!")]
+    targets = [t for t in ns.targets if not t.startswith("!")]
+    exclude_globs = [f"--glob={g}" for g in DEFAULT_IGNORES]
+    for pattern in exclusions:
+        exclude_globs.extend(expand_exclude(pattern))
 
     return Config(
         targets=targets,
@@ -183,6 +180,8 @@ def parse_args(argv: Sequence[str] | None = None) -> Config:
         dirty=ns.dirty,
         interactive=ns.interactive,
         yazi=ns.yazi,
+        exclusions=exclusions,
+        command_fd=ns.command_fd,
         print_cmd=ns.print_cmd,
     )
 
@@ -234,56 +233,27 @@ def resolve_candidate_files(targets: PathList, exclude_globs: GlobList) -> PathL
                 # Fallback in case of non-existent path or partial pattern
                 include_globs.extend(expand_include_glob(norm))
 
-    matched: set[str] = set()
-
-    # 1. Resolve all glob patterns (union of include globs, filtered by exclude_globs)
+    # Positive rg globs override ignore files. Intersect their results with a
+    # separate, ignore-aware walk, including when an ignored directory is named.
+    walk = ["rg", "--files", "--hidden", "--sort", "path"]
+    allowed = set(run_lines([*walk, *exclude_globs]))
+    matched = explicit_files & allowed
     if include_globs:
-        matched.update(
-            run_lines(
-                [
-                    "rg",
-                    "--files",
-                    "--hidden",
-                    "--sort",
-                    "path",
-                    *include_globs,
-                    *exclude_globs,
-                ]
-            )
-        )
+        matched.update(allowed.intersection(run_lines([*walk, *include_globs, *exclude_globs])))
 
-    # 2. Resolve directory targets
-    if dirs:
-        matched.update(
-            run_lines(
-                [
-                    "rg",
-                    "--files",
-                    "--hidden",
-                    "--sort",
-                    "path",
-                    *exclude_globs,
-                    "--",
-                    *dirs,
-                ]
-            )
-        )
+    local_dirs = [d for d in dirs if d != ".." and not d.startswith("../")]
+    if local_dirs:
+        prefixes = tuple(d + "/" for d in local_dirs)
+        matched.update(f for f in allowed if "." in local_dirs or f.startswith(prefixes))
 
-    # 3. Validate explicit files against repo-wide allowed files so .gitignore and -x still apply
-    if explicit_files:
-        allowed_all = set(
-            run_lines(["rg", "--files", "--hidden", "--sort", "path", *exclude_globs])
-        )
-        # files outside the current folder aren't in that list: check each where it is
-        for parent in {os.path.dirname(f) for f in explicit_files - allowed_all}:
-            if parent:
-                allowed_all.update(
-                    run_lines(
-                        ["rg", "--files", "--hidden", "--max-depth", "1"]
-                        + [*exclude_globs, "--", parent]
-                    )
-                )
-        matched.update(explicit_files & allowed_all)
+    # Sibling targets fall outside the current directory walk.
+    outside_dirs = [d for d in dirs if d not in local_dirs]
+    if outside_dirs:
+        matched.update(run_lines([*walk, *exclude_globs, "--", *outside_dirs]))
+    outside_files = {f for f in explicit_files if f.startswith("../")}
+    for parent in {os.path.dirname(f) for f in outside_files}:
+        siblings = run_lines([*walk, *exclude_globs, "--max-depth", "1", "--", parent])
+        matched.update(outside_files.intersection(siblings))
 
     return sorted(matched)
 
@@ -372,8 +342,19 @@ def main() -> int:
         picked = pick_with_yazi(cfg) if cfg.yazi else pick_with_fzf(cfg)
         if not picked:
             return 1
-        if cfg.print_cmd:
-            print(f"catai {shlex.join(picked)}")
+        if cfg.print_cmd or cfg.command_fd is not None:
+            args = ["catai"]
+            if cfg.dirty:
+                args.append("--dirty")
+            args.extend(f"--exclude={pattern}" for pattern in cfg.exclusions)
+            args.append("--")
+            args.extend("./" + p if p.startswith("!") else p for p in picked)
+            cmd = shlex.join(args)
+            if cfg.command_fd is None or cfg.print_cmd:
+                print(cmd)
+            else:
+                with os.fdopen(cfg.command_fd, "w", closefd=False) as stream:
+                    print(cmd, file=stream)
             return 0
         files = collect_files(cfg, picked)
     else:
