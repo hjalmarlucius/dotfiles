@@ -17,6 +17,9 @@ alias ...='cd ../..'
 alias sioyek="QT_QPA_PLATFORM=xcb sioyek"
 alias codex='codex -p dotfiles'  # settings in ~/.codex/dotfiles.config.toml
 
+alias prs='gt pr list --select'
+alias issues='gt issue list --select'
+
 # --- yazi: cd to its folder on quit (Q quits without) ---
 function y() {
   local tmp cwd
@@ -36,6 +39,10 @@ function lg() {
   [[ -n "$dir" && "$dir" != "$PWD" && -d "$dir" ]] && builtin cd -- "$dir"
   command rm -f -- "$tmp"
 }
+
+# Commit review: tall commit list beside the diff, or horizontal divider above it.
+alias lgh='lg --screen-mode half log'
+alias lgt='lg --use-config-file "${LG_CONFIG_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/lazygit/config.yml},$HOME/dotfiles/CONFIG/lazygit/review-left.yml" --screen-mode half log'
 
 # --- basic keybinds ---
 bindkey '^[[Z' reverse-menu-complete  # shift-tab
