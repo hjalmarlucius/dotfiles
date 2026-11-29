@@ -821,7 +821,7 @@ local function makespec_codediff()
     return {
         "esmuellert/codediff.nvim",
         cmd = "CodeDiff",
-        opts = { diff = { compute_moves = true } },
+        opts = { diff = { compute_moves = true, compact = true } },
         keys = {
             { "<leader>gd", "<cmd>CodeDiff<cr>", desc = "CodeDiff (Working Tree)" },
             { "<leader>gD", "<cmd>CodeDiff HEAD~1<cr>", desc = "CodeDiff (HEAD~1)" },
