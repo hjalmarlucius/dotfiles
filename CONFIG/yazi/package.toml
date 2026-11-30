@@ -44,11 +44,6 @@ rev = "2374bec"
 hash = "f89a2cce6a09692939d4aa8c1b0bb21"
 
 [[plugin.deps]]
-use = "ahkohd/eza-preview"
-rev = "e8fb6c8"
-hash = "c238595c801caa4f28553b9af8cf8804"
-
-[[plugin.deps]]
 use = "ndtoan96/ouch"
 rev = "596b666"
 hash = "c2f4f4aca257dcceafa9e3b828dbf1c9"
