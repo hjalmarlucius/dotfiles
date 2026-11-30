@@ -284,17 +284,15 @@ exec /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 # Keyring
 exec gnome-keyring-daemon --start --components=secrets
 
-# Import environment variables for user systemd service manager
-exec_always systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP
-
-# Update dbus environments with display variables
-exec_always hash dbus-update-activation-environment 2>/dev/null && \
-     dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway
+# Export session variables to user systemd and D-Bus before starting foot-server
+exec_always systemctl --user set-environment XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland && \
+    systemctl --user import-environment DISPLAY WAYLAND_DISPLAY SWAYSOCK && \
+    ( ! hash dbus-update-activation-environment 2>/dev/null || \
+      dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP=sway XDG_SESSION_TYPE=wayland ) && \
+    ( systemctl --user is-enabled --quiet foot-server.service || systemctl --user enable foot-server.service ) && \
+    systemctl --user start foot-server.service
 
 exec {
-    # Start foot server
-    exec systemctl --user enable --now foot-server.service
-
     # Set wallpaper
     ~/.azotebg
 
