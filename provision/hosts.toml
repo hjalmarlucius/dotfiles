@@ -33,7 +33,7 @@ editors = [
     "tree-sitter-cli",  # required for nvim treesitter
 ]
 utils = ["uv", "gdu", "unzip", "jq", "bluetui", "scc", "ufw", "haproxy"]
-agents = ["claude-code", "openai-codex", "gemini-cli", "repomix"]
+agents = ["claude-code", "openai-codex", "antigravity-cli", "repomix"]
 gittools = [
     "tig",
     "diff-so-fancy",
@@ -245,6 +245,7 @@ droneship = [
 # Leftovers of older versions, and EndeavourOS defaults we replace: removed if you
 # say so. A name is a package, a user unit (*.service), or a path (~/ or /).
 [cleanup]
+"gemini-cli" = "replaced by Antigravity CLI"
 "flashfocus.service" = "dropped 2025-11"
 "flashfocus" = "dropped 2025-11"
 "autotiling" = "EndeavourOS default, not used in our sway config"

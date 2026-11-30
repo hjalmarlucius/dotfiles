@@ -72,6 +72,28 @@ def setup_yazi() -> None:
         gate.do(f"remove {old}", shutil.rmtree, old)
 
 
+def setup_antigravity() -> None:
+    """agy rewrites its settings. Give it a private copy on first use."""
+    settings = HOME / ".gemini/antigravity-cli/settings.json"
+    if os.path.lexists(settings):
+        return
+    if gate.do(
+        f"create settings directory {settings.parent}",
+        settings.parent.mkdir,
+        mode=0o700,
+        parents=True,
+        exist_ok=True,
+    ):
+        gate.run(
+            "sh",
+            "-c",
+            'umask 077 && cp --update=none -- "$1" "$2"',
+            "sh",
+            DOTFILES / "provision/antigravity-settings.json",
+            settings,
+        )
+
+
 def join_group(group: str) -> None:
     user = pwd.getpwuid(os.getuid()).pw_name
     if group not in gate.query("id", "-nG", user).split():
@@ -94,6 +116,8 @@ def set_up(groups: list[str]) -> None:
         if group in groups:
             enable(unit)
     setup_common()
+    if "agents" in groups:
+        setup_antigravity()
     if "docker" in groups:
         join_group("docker")
     if "virtwin" in groups:
