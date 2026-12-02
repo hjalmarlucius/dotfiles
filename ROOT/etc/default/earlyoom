@@ -1,0 +1,3 @@
+EARLYOOM_ARGS="-m 5 -s 10 -r 0 --sort-by-rss -n \
+  --prefer '^(python3?|uv|node|pytest)$' \
+  --avoid '^(sway|Xwayland|foot|tmux.*|systemd.*|kubelet|containerd.*|cilium-agent|etcd|kube-apiserver)$'"
