@@ -196,6 +196,7 @@ k8s = [
     "open-iscsi",  # required by longhorn
     "kubectl-cnpg",
     "helm",
+    "earlyoom",
 ]
 tablet = ["squeekboard"]  # on-screen keyboard, bound in sway
 luks = [  # unlock LUKS over ssh from the initramfs
@@ -239,6 +240,7 @@ droneship = [
 "bluetooth.service" = "sway"
 "docker.service" = "docker"
 "iscsid.service" = "k8s"
+"earlyoom.service" = "k8s"
 "coolercontrold.service" = "coolercontrol"
 "libvirtd.service" = "virtwin"
 
