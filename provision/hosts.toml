@@ -219,21 +219,6 @@ virtwin = [
 # Packages an update of which breaks the host: a run refuses to touch packages until
 # IgnorePkg in /etc/pacman.conf holds back those that are installed. * is any text.
 [pins]
-droneship = [
-    "linux",
-    "linux-headers",
-    "linux-lts",
-    "linux-lts-headers",
-    "nvidia",
-    "nvidia-*dkms",
-    "nvidia-lts",
-    "nvidia-open*",
-    "nvidia-settings",
-    "nvidia-utils",
-    "lib32-nvidia-utils",
-    "opencl-nvidia",
-    "cuda",
-]
 
 # system unit: package group
 [units]
