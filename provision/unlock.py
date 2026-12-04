@@ -124,6 +124,23 @@ def entries_ok() -> bool | None:
     )
 
 
+def root_shell_allowed(image: tuple[str, ...], listing: str) -> bool:
+    """Check the image's root account against the shells Dropbear accepts."""
+    passwd = gate.read_as_root(*image, "--file", "etc/passwd") or ""
+    for line in passwd.splitlines():
+        fields = line.split(":")
+        if fields[0] == "root" and len(fields) == 7:
+            shell = fields[6] or "/bin/sh"
+            break
+    else:
+        return False
+
+    if not re.search(r" etc/shells(?: -> .*)?$", listing, re.MULTILINE):
+        return shell in ("/bin/sh", "/bin/csh")  # glibc getusershell() fallback
+    shells = gate.read_as_root(*image, "--file", "etc/shells") or ""
+    return any(line.partition("#")[0].strip() == shell for line in shells.splitlines())
+
+
 def image_ok(version: str) -> bool | None:
     """Whether the initramfs of a kernel can be unlocked over SSH."""
     image = ("lsinitrd", "--kver", version)
@@ -142,6 +159,7 @@ def image_ok(version: str) -> bool | None:
         and fingerprint[0] in conf
         and bool(key_lines(wanted))
         and key_lines(keys) == key_lines(wanted)
+        and root_shell_allowed(image, listing)
     )
 
 
@@ -218,7 +236,7 @@ def check_boot() -> bool:
     results = {"the boot entries have rd.neednet=1 and ip=": entries_ok()}
     for path in sorted(Path("/usr/lib/modules").glob("*/pkgbase")):
         version = path.parent.name
-        what = f"the initramfs of {version} has dropbear and our keys"
+        what = f"initramfs {version} has dropbear, our keys and an allowed root shell"
         results[what] = image_ok(version)
     for what, ok in results.items():
         item(what, ok)
