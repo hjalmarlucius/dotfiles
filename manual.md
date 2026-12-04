@@ -64,8 +64,17 @@ sudo install -m 600 /dev/null /etc/dracut-crypt-ssh/authorized_keys   # only if 
 sudoedit /etc/dracut-crypt-ssh/authorized_keys
 ```
 Note the host key: `ssh-keygen -lf /etc/dracut-crypt-ssh/ssh_host_ed25519_key.pub`.
-Verify, when you can reach the console: `sudo reboot`, then from another machine
-`ssh -p 222 root@<host>`, check the host key, and run `unlock`.
+For the first test, keep the console accessible and run `sudo reboot`. At the disk
+passphrase prompt, connect from another machine with `ssh -p 222 root@<host>` and
+verify the host key. In the boot shell, run
+
+```bash
+( IFS= read -rs -p 'Disk passphrase: ' pass && printf '%s' "$pass" | unlock )
+```
+
+Type the LUKS passphrase at the prompt and press Enter. Bash hides the input and
+the pipe closes after sending it. Some builds of `unlock` print a memory-lock
+warning and continue. The boot SSH connection closes as the system starts.
 
 ## 5. Accounts
 
