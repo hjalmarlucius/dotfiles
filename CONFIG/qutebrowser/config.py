@@ -1,6 +1,11 @@
 from typing import TYPE_CHECKING
 import os
 
+from qutebrowser.qt.core import QCoreApplication, QEvent, QObject, Qt, QTimer
+from qutebrowser.qt.gui import QMouseEvent
+from qutebrowser.qt.webenginewidgets import QWebEngineView
+from qutebrowser.qt.widgets import QWidget
+
 if TYPE_CHECKING:
     from qutebrowser.config.config import ConfigContainer
     from qutebrowser.config.configfiles import ConfigAPI
@@ -61,6 +66,67 @@ config.unbind("M", mode="normal")  # add bookmark
 config.unbind("gb", mode="normal")  # load bookmark
 config.unbind("gB", mode="normal")  # load bookmark
 config.unbind("wB", mode="normal")  # load bookmark
+
+
+# QtWebEngine uses Shift+left-click to open a link in a new window.
+# Translate Ctrl+middle-click before the web view handles it.
+class CtrlMiddleClickFilter(QObject):
+    def __init__(self, app):
+        super().__init__(app)
+        self.setObjectName("ctrl-middle-click-filter")
+        self.remapping = False
+
+    def eventFilter(self, widget, event):
+        event_type = event.type()
+        release = event_type == QEvent.Type.MouseButtonRelease
+        if not release and event_type not in (
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.MouseButtonDblClick,
+        ):
+            return False
+        middle = Qt.MouseButton.MiddleButton
+        if event.button() != middle or not isinstance(widget, QWidget):
+            return False
+        view = widget.parentWidget()
+        if not isinstance(view, QWebEngineView) or widget is not view.focusProxy():
+            return False
+
+        if not release:
+            self.remapping = event.modifiers() == Qt.KeyboardModifier.ControlModifier
+        if not self.remapping:
+            return False
+
+        left = Qt.MouseButton.LeftButton
+        buttons = event.buttons() & ~middle
+        if release:
+            self.remapping = False
+        else:
+            buttons |= left
+        replacement = QMouseEvent(
+            event_type,
+            event.position(),
+            event.scenePosition(),
+            event.globalPosition(),
+            left,
+            buttons,
+            Qt.KeyboardModifier.ShiftModifier,
+            event.pointingDevice(),
+        )
+        QCoreApplication.sendEvent(widget, replacement)
+        return True
+
+
+def install_ctrl_middle_click_filter():
+    app = QCoreApplication.instance()
+    old_filter = app.findChild(QObject, "ctrl-middle-click-filter")
+    if old_filter is not None:
+        app.removeEventFilter(old_filter)
+        old_filter.deleteLater()
+    app.installEventFilter(CtrlMiddleClickFilter(app))
+
+
+# config.py runs before QApplication exists on startup.
+QTimer.singleShot(0, install_ctrl_middle_click_filter)
 
 c.auto_save.session = True
 c.completion.open_categories = [
