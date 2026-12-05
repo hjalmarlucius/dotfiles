@@ -29,8 +29,9 @@ editors = [
     "neovim",
     "ripgrep",
     "npm",  # required for nvim plugins
-    "go",  # required for vim-hexokinase build
+    "go",  # for Go tools
     "tree-sitter-cli",  # required for nvim treesitter
+    "clang",  # provides clangd
 ]
 utils = ["uv", "gdu", "unzip", "jq", "bluetui", "scc", "ufw", "haproxy"]
 agents = ["claude-code", "openai-codex", "antigravity-cli", "repomix"]

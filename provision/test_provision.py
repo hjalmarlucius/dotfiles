@@ -97,6 +97,8 @@ YES = "gate.confirm = lambda question: True\n"
 def check_links(home: Path) -> None:
     (home / ".config/nvim").mkdir(parents=True)
     (home / ".config/nvim/after").symlink_to(DOTFILES / "CONFIG/nvim/after")
+    lockfile = home / ".config/nvim/lazy-lock.json"
+    lockfile.write_text("{}\n")
     (home / ".config/dead").symlink_to(DOTFILES / "CONFIG/gone")
     (home / ".gitconfig").write_text("mine\n")
     before = snapshot(home)
@@ -112,6 +114,7 @@ def check_links(home: Path) -> None:
     assert (home / ".gitconfig").is_symlink()
     assert not list(home.rglob("*.dotfiles-bak"))
     assert not (home / ".config/nvim/after").is_symlink()
+    assert lockfile.readlink() == DOTFILES / "CONFIG/nvim/lazy-lock.json"
     assert not (home / ".config/dead").is_symlink()
     assert not lines(in_child(home, LINK)), "a second run changed something"
 
@@ -414,6 +417,21 @@ gate.choose = lambda question, options: (asked.extend(options), picked)[1]
     assert "zsh" not in out
     assert not (home / ".config/helix").exists()
     assert not (home / ".config/mako").exists()
+
+
+def check_editor_setup(home: Path) -> None:
+    plan = in_child(
+        home,
+        DRY
+        + """
+steps.copy_system_files = lambda *args: None
+steps.setup_common = lambda: None
+steps.set_up([])
+steps.set_up(["editors"])
+""",
+    )
+    assert plan.count("+ nvim --headless -i NONE -u ") == 1
+    assert " -l " + str(SOURCE / "nvim_tools.lua") in plan
 
 
 YAZI = """

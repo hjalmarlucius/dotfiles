@@ -116,6 +116,17 @@ def set_up(groups: list[str]) -> None:
         if group in groups:
             enable(unit)
     setup_common()
+    if "editors" in groups:
+        gate.run(
+            "nvim",
+            "--headless",
+            "-i",
+            "NONE",
+            "-u",
+            DOTFILES / "CONFIG/nvim/init.lua",
+            "-l",
+            DOTFILES / "provision/nvim_tools.lua",
+        )
     if "agents" in groups:
         setup_antigravity()
     if "docker" in groups:

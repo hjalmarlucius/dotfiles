@@ -46,8 +46,15 @@ It asks before it replaces or removes anything, and lists the leftovers of older
 versions to choose from. Log out and in again when it has added you to a group.
 To relink only, after a pull: `./provision/apply.py --only links`. `--only drift` lists
 packages that `provision/hosts.toml` lacks.
-Verify: `./provision/apply.py --dry-run` shows only `ya pkg install`
-and what you said no to; `id -nG` has `docker libvirt` (mothership).
+
+The system step installs missing Neovim language tools through Mason. A new
+Neovim install uses the plugin revisions in the linked `lazy-lock.json`.
+On an existing install, back up a differing local lockfile before accepting
+its replacement, then run `:Lazy restore` in Neovim to match the tracked revisions.
+
+Run `./provision/apply.py --dry-run` again to check the remaining work. The Yazi
+and Neovim setup commands can still be listed. On mothership, check that
+`id -nG` includes `docker` and `libvirt`.
 
 ## 4. SSH unlock (mothership, droneship)
 
