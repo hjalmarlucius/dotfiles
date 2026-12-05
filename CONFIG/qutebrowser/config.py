@@ -53,7 +53,7 @@ config.bind("dr", "download-retry")
 config.bind("dC", "download-clear")
 config.bind("dc", "download-remove")
 config.bind("tm", "tab-move")
-config.bind("to", "tab-focus")
+config.bind("to", "cmd-set-text -s :tab-select")
 config.bind("tj", "back -t", mode="normal")
 config.bind("wj", "back -w", mode="normal")
 config.bind("tk", "forward -t", mode="normal")
@@ -164,6 +164,7 @@ c.content.javascript.log_message.excludes = {
 }
 c.completion.web_history.max_items = 10000
 c.completion.height = "100%"
+c.completion.shrink = True
 c.confirm_quit = ["multiple-tabs", "downloads"]
 c.content.autoplay = False
 c.content.geolocation = False
@@ -247,6 +248,7 @@ c.tabs.last_close = "close"
 c.tabs.max_width = 8000
 c.tabs.mode_on_change = "restore"
 c.tabs.padding = {"bottom": 2, "left": 5, "right": 5, "top": 2}
+c.tabs.select_on_remove = "last-used"
 c.tabs.show_switching_delay = 5000
 c.tabs.title.format = "{index}.{current_title}"
 c.tabs.undo_stack_size = 1000
