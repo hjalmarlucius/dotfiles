@@ -25,6 +25,14 @@ config.bind("<Ctrl+n>", "tab-clone -w")
 config.bind("<Ctrl+t>", "tab-clone")
 config.bind("<Ctrl+Shift+r>", "restart", mode="normal")
 config.bind("<Ctrl+h>", "history")
+config.bind(
+    "gc",
+    'jseval --quiet {'
+    ' const url = new URL(location.href);'
+    ' url.search = "";'
+    ' if (url.href !== location.href) location.assign(url.href);'
+    ' }',
+)
 config.bind("<F2>", "edit-url")
 config.bind("<F10>", "config-cycle colors.webpage.darkmode.enabled true false")
 config.bind("<F11>", "config-cycle tabs.position top left")
