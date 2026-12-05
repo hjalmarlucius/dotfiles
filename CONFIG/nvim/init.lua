@@ -1602,7 +1602,9 @@ local function makespec_lint()
             end
             lint.linters_by_ft = {
                 javascript = installed({ "eslint_d" }),
+                javascriptreact = installed({ "eslint_d" }),
                 typescript = installed({ "eslint_d" }),
+                typescriptreact = installed({ "eslint_d" }),
                 html = installed({ "tidy", "eslint_d" }),
                 go = installed({ "golangcilint" }),
                 -- sh: bashls runs shellcheck
@@ -1638,6 +1640,7 @@ local function makespec_conform()
                 go = { "gofumpt", "golines" },
                 html = { "prettierd", "prettier", stop_after_first = true },
                 javascript = { "prettierd", "prettier", stop_after_first = true },
+                javascriptreact = { "prettierd", "prettier", stop_after_first = true },
                 json = { "jq" },
                 lua = { "stylua" },
                 markdown = { "prettierd", "prettier", stop_after_first = true },
@@ -1646,6 +1649,7 @@ local function makespec_conform()
                 toml = { "pyproject-fmt" },
                 bash = { "shfmt" },
                 typescript = { "eslint_d" },
+                typescriptreact = { "eslint_d" },
                 typst = { "typstyle" },
                 yaml = { "yamlfmt" },
             },
