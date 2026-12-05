@@ -754,7 +754,6 @@ local function makespecs_previewers()
                 { "<leader>cp", "<cmd>TypstPreviewToggle<cr>", ft = "typst", desc = "Typst Live Preview" },
             },
             opts = {
-                port = 10010,
                 dependencies_bin = { ["tinymist"] = "tinymist" },
                 follow_cursor = false,
                 invert_colors = "auto",
@@ -778,8 +777,7 @@ local function makespecs_previewers()
             init = function()
                 vim.g.mkdp_auto_start = 0 -- auto start on moving into
                 vim.g.mkdp_auto_close = 0 -- auto close on moving away
-                vim.g.mkdp_open_to_the_world = vim.env.SSH_TTY and 1 or 0 -- available to others only over SSH
-                vim.g.mkdp_port = 10010
+                vim.g.mkdp_open_to_the_world = 0
                 vim.g.mkdp_echo_preview_url = 1
                 vim.g.mkdp_preview_options = { disable_sync_scroll = 1 }
             end,
