@@ -14,3 +14,21 @@ git:
 # options (pick the target branch, copy the URL).
 services:
   git.hjarl.com: gitea:git.hjarl.com
+
+customCommands:
+  - key: '<c-g>'
+    context: global
+    description: Browse Gitea pull requests and issues
+    prompts:
+      - type: menu
+        title: Browse Gitea
+        key: Kind
+        options:
+          - name: Pull requests
+            value: pr
+            key: p
+          - name: Issues
+            value: issue
+            key: i
+    command: 'gt --host https://git.hjarl.com {{.Form.Kind | quote}} list --select'
+    output: terminal
