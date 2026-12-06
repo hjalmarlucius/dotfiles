@@ -15,9 +15,12 @@ import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 type GlobList = list[str]
 type PathList = list[str]
+
+CREDENTIAL_DIRS = (".ssh", ".gnupg", ".aws", ".kube", ".password-store")
 
 DEFAULT_IGNORES: tuple[str, ...] = (
     "!.git",
@@ -39,6 +42,9 @@ DEFAULT_IGNORES: tuple[str, ...] = (
     "!id_rsa*",
     "!id_ed25519*",
     "!credentials*",
+    "!*.token",
+    *(f"!{directory}" for directory in CREDENTIAL_DIRS),
+    *(f"!**/{directory}/**" for directory in CREDENTIAL_DIRS),
 )
 
 EXAMPLES = """
@@ -208,12 +214,21 @@ def is_text_file(path: str) -> bool:
     return bool(head) and b"\0" not in head
 
 
+def is_credential_path(path: str) -> bool:
+    """Also check parents beyond the root of the ripgrep walk."""
+    absolute = Path(os.path.abspath(path))
+    return absolute.name.endswith(".token") or any(
+        part in CREDENTIAL_DIRS for part in absolute.parts
+    )
+
+
 def resolve_candidate_files(targets: PathList, exclude_globs: GlobList) -> PathList:
     """Resolve any mix of directories, explicit files, and globs while honoring .gitignore and -x."""
     if not targets:
-        return run_lines(
+        files = run_lines(
             ["rg", "--files", "--hidden", "--sort", "path", *exclude_globs]
         )
+        return [path for path in files if not is_credential_path(path)]
 
     include_globs: GlobList = []
     dirs: PathList = []
@@ -255,7 +270,7 @@ def resolve_candidate_files(targets: PathList, exclude_globs: GlobList) -> PathL
         siblings = run_lines([*walk, *exclude_globs, "--max-depth", "1", "--", parent])
         matched.update(outside_files.intersection(siblings))
 
-    return sorted(matched)
+    return sorted(path for path in matched if not is_credential_path(path))
 
 
 def pick_with_fzf(cfg: Config) -> PathList:
@@ -288,7 +303,8 @@ def pick_with_yazi(cfg: Config) -> PathList:
         raw_picked = [
             line for line in tmp_path.read_text(encoding="utf-8").splitlines() if line
         ]
-        return [normalize_rel(p) for p in raw_picked]
+        picked = (normalize_rel(path) for path in raw_picked)
+        return [path for path in picked if not is_credential_path(path)]
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -320,7 +336,8 @@ def dump_output(files: PathList) -> None:
     out = sys.stdout
     for filepath in files:
         path = Path(filepath)
-        out.write(f'<file path="{filepath}">\n')
+        escaped_path = escape(filepath, {'"': "&quot;"})
+        out.write(f'<file path="{escaped_path}">\n')
         out.flush()
         try:
             with path.open("rb") as f:
