@@ -4,6 +4,7 @@ export EDITOR=nvim
 export VISUAL=nvim
 export PAGER="bat --style=header,rule,snip"
 export SYSTEMD_PAGER=less  # journalctl -e only works with less
+typeset -U PATH path
 export PATH=~/.local/bin:${KREW_ROOT:-$HOME/.krew}/bin:$PATH
 export BROWSER=/usr/bin/qutebrowser
 export HISTFILE=~/.config/zsh/history
@@ -24,20 +25,30 @@ alias issues='gt issue list --select'
 function y() {
   local tmp cwd
   tmp="$(mktemp -t "yazi-cwd.XXXXXX")" || return
-  command yazi "$@" --cwd-file="$tmp"
-  IFS= read -r -d '' cwd < "$tmp"
-  [[ -n "$cwd" && "$cwd" != "$PWD" && -d "$cwd" ]] && builtin cd -- "$cwd"
-  command rm -f -- "$tmp"
+  {
+    command yazi "$@" --cwd-file="$tmp" || return
+    IFS= read -r -d '' cwd < "$tmp" || :  # Yazi writes a path without a delimiter.
+    if [[ -n "$cwd" && "$cwd" != "$PWD" && -d "$cwd" ]]; then
+      builtin cd -- "$cwd"
+    fi
+  } always {
+    command rm -f -- "$tmp"
+  }
 }
 
 # --- lazygit: cd to the repository it ended in ---
 function lg() {
   local tmp dir
   tmp="$(mktemp -t "lazygit-dir.XXXXXX")" || return
-  LAZYGIT_NEW_DIR_FILE="$tmp" command lazygit "$@"
-  dir="$(<"$tmp")"
-  [[ -n "$dir" && "$dir" != "$PWD" && -d "$dir" ]] && builtin cd -- "$dir"
-  command rm -f -- "$tmp"
+  {
+    LAZYGIT_NEW_DIR_FILE="$tmp" command lazygit "$@" || return
+    dir="$(<"$tmp")"
+    if [[ -n "$dir" && "$dir" != "$PWD" && -d "$dir" ]]; then
+      builtin cd -- "$dir"
+    fi
+  } always {
+    command rm -f -- "$tmp"
+  }
 }
 
 # Commit review: tall commit list beside the diff, or horizontal divider above it.

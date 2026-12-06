@@ -1,32 +1,51 @@
 add_newline = true
-right_format = """$cmd_duration\n"""
-
-[line_break]
-disabled = false
-
-[time]
-disabled = false
+format = """\
+  ($username$hostname  )\
+  $directory\
+  $git_branch\
+  ${custom.detached_head}\
+  $git_commit\
+  $git_state\
+  $all\
+  $line_break\
+  $character"""
 
 [cmd_duration]
 disabled = true
+
+[username]
+format = '[$user]($style)'
+
+[hostname]
+format = '[@$hostname]($style)'
+style = 'bold yellow'
 
 [directory]
 truncation_length = 5
 truncate_to_repo = false
 truncation_symbol = "…/"
-repo_root_style = "red"
-before_repo_root_style = "cyan"
-repo_root_format = """\
-  [$before_root_path]\
-  ($before_repo_root_style)\
-  [$repo_root]\
-  ($repo_root_style)\
-  [$path]\
-  ($style)\
-  [$read_only]\
-  ($read_only_style)\
-   \
-  """
+repo_root_style = "bold bright-cyan"
+before_repo_root_style = "dimmed white"
+format = '[$path]($style)[$read_only]($read_only_style)  '
+repo_root_format = '[$before_root_path]($before_repo_root_style)[$repo_root]($repo_root_style)[$path]($style)[$read_only]($read_only_style)  '
+
+[git_branch]
+format = '[$branch]($style) '
+only_attached = true
+
+[custom.detached_head]
+require_repo = true
+shell = ['sh']
+when = 'git symbolic-ref --quiet HEAD >/dev/null 2>&1; test "$?" -eq 1'
+format = '[detached](bold purple) '
+
+[git_commit]
+format = '[@$hash]($style)  '
+style = 'dimmed white'
+only_detached = false
+
+[git_state]
+format = '[$state( $progress_current/$progress_total)]($style)  '
 
 [git_status]
 disabled = true
