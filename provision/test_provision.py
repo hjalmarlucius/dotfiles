@@ -420,26 +420,36 @@ gate.choose = lambda question, options: (asked.extend(options), picked)[1]
 
 
 def check_enable_unit(home: Path) -> None:
-    in_child(
+    systemctl = home / "systemctl"
+    systemctl.write_text(
+        """#!/bin/sh
+case "$*" in
+    "is-enabled disabled.service") echo disabled; exit 1 ;;
+    "is-enabled stopped.service"|"--user is-enabled stopped.timer"|"--user is-enabled active.timer")
+        echo enabled ;;
+    "is-active stopped.service"|"--user is-active stopped.timer") echo inactive; exit 3 ;;
+    "--user is-active active.timer") echo active ;;
+    *) exit 99 ;;
+esac
+"""
+    )
+    systemctl.chmod(0o755)
+    out = in_child(
         home,
-        """
-calls = []
-gate.run = lambda *cmd: calls.append(cmd)
-gate.query = lambda *cmd: {"is-enabled": "disabled"}[cmd[-2]]
-steps.enable("example.service")
-assert calls == [("sudo", "systemctl", "enable", "--now", "example.service")]
-
-calls.clear()
-gate.query = lambda *cmd: {"is-enabled": "enabled", "is-active": "inactive"}[cmd[-2]]
-steps.enable("example.timer", (), "--user")
-assert calls == [("systemctl", "--user", "start", "example.timer")]
-
-calls.clear()
-gate.query = lambda *cmd: {"is-enabled": "enabled", "is-active": "active"}[cmd[-2]]
-steps.enable("example.timer", (), "--user")
-assert not calls
+        'os.environ["PATH"] = str(Path.home()) + ":" + os.environ["PATH"]\n'
+        + DRY
+        + """
+steps.enable("disabled.service")
+steps.enable("stopped.service")
+steps.enable("stopped.timer", (), "--user")
+steps.enable("active.timer", (), "--user")
 """,
     )
+    assert out.splitlines() == [
+        "+ sudo systemctl enable --now disabled.service",
+        "+ sudo systemctl start stopped.service",
+        "+ systemctl --user start stopped.timer",
+    ], out
 
 
 def check_editor_setup(home: Path) -> None:

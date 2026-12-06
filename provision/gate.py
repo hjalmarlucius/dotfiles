@@ -23,7 +23,9 @@ QUERIES = (  # all that query() may run: these change nothing
     ("pacman", "-T"),
     ("pacman-conf", "IgnorePkg"),
     ("ssh-keygen", "-l"),
+    ("systemctl", "is-active"),
     ("systemctl", "is-enabled"),
+    ("systemctl", "--user", "is-active"),
     ("systemctl", "--user", "is-enabled"),
 )
 
