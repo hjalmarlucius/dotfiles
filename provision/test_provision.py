@@ -419,6 +419,29 @@ gate.choose = lambda question, options: (asked.extend(options), picked)[1]
     assert not (home / ".config/mako").exists()
 
 
+def check_enable_unit(home: Path) -> None:
+    in_child(
+        home,
+        """
+calls = []
+gate.run = lambda *cmd: calls.append(cmd)
+gate.query = lambda *cmd: {"is-enabled": "disabled"}[cmd[-2]]
+steps.enable("example.service")
+assert calls == [("sudo", "systemctl", "enable", "--now", "example.service")]
+
+calls.clear()
+gate.query = lambda *cmd: {"is-enabled": "enabled", "is-active": "inactive"}[cmd[-2]]
+steps.enable("example.timer", (), "--user")
+assert calls == [("systemctl", "--user", "start", "example.timer")]
+
+calls.clear()
+gate.query = lambda *cmd: {"is-enabled": "enabled", "is-active": "active"}[cmd[-2]]
+steps.enable("example.timer", (), "--user")
+assert not calls
+""",
+    )
+
+
 def check_editor_setup(home: Path) -> None:
     plan = in_child(
         home,

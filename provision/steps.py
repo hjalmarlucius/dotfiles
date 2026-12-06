@@ -20,6 +20,8 @@ FONT_URL = "https://raw.githubusercontent.com/SUNET/static_sunet_se/refs/heads/m
 def enable(unit: str, sudo: tuple[str, ...] = ("sudo",), *options: str) -> None:
     if gate.query("systemctl", *options, "is-enabled", unit).strip() != "enabled":
         gate.run(*sudo, "systemctl", *options, "enable", "--now", unit)
+    elif gate.query("systemctl", *options, "is-active", unit).strip() != "active":
+        gate.run(*sudo, "systemctl", *options, "start", unit)
 
 
 def setup_common() -> None:
