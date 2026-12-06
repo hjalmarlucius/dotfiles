@@ -55,11 +55,10 @@
     ],
 
     "systemd-failed-units": {
-        "hide-on-ok": false, // Do not hide if there is zero failed units.
+        "hide-on-ok": true,
         "format": "Systemd ✗ {nr_failed}",
-        "format-ok": "Systemd ✓",
         "system": true, // Monitor failed systemwide units.
-        "user": true, // Ignore failed user units.
+        "user": true, // Monitor failed user units.
         "on-click": "swaymsg exec 'footclient --app-id floating_shell --window-size-chars 250x45 systemctl-tui'"
     },
 
@@ -120,8 +119,10 @@
 
     "pulseaudio": {
         "scroll-step": 2,
-        "format": "{icon} {volume}%",
-        "format-muted":"󰝟 muted",
+        "format": "{icon} {volume}% {format_source}",
+        "format-muted": "󰝟 muted {format_source}",
+        "format-source": "",
+        "format-source-muted": "",
         "format-icons": {
             "headphones": "",
             "handsfree": "",
