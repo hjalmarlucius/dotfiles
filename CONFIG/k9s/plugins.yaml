@@ -8,15 +8,17 @@ plugins:
     command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
-      - >-
-        suspended=$(kubectl --context $CONTEXT get helmreleases -n $NAMESPACE $NAME -o=custom-columns=TYPE:.spec.suspend | tail -1);
-        verb=$([ $suspended = "true" ] && echo "resume" || echo "suspend");
-        flux
-        $verb helmrelease
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
-        | less -K
+      - |-
+        suspended=$(kubectl --context "$CONTEXT" get helmreleases -n "$NAMESPACE" "$NAME" -o 'jsonpath={.spec.suspend}') || exit $?
+        case "$suspended" in
+          true) verb=resume ;;
+          false|'') verb=suspend ;;
+          *) printf 'Unexpected suspend value: %s\n' "$suspended" >&2; exit 1 ;;
+        esac
+        flux "$verb" helmrelease --context "$CONTEXT" -n "$NAMESPACE" "$NAME" | less -K
   toggle-kustomization:
     shortCut: Shift-T
     confirm: true
@@ -26,15 +28,17 @@ plugins:
     command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
-      - >-
-        suspended=$(kubectl --context $CONTEXT get kustomizations -n $NAMESPACE $NAME -o=custom-columns=TYPE:.spec.suspend | tail -1);
-        verb=$([ $suspended = "true" ] && echo "resume" || echo "suspend");
-        flux
-        $verb kustomization
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
-        | less -K
+      - |-
+        suspended=$(kubectl --context "$CONTEXT" get kustomizations -n "$NAMESPACE" "$NAME" -o 'jsonpath={.spec.suspend}') || exit $?
+        case "$suspended" in
+          true) verb=resume ;;
+          false|'') verb=suspend ;;
+          *) printf 'Unexpected suspend value: %s\n' "$suspended" >&2; exit 1 ;;
+        esac
+        flux "$verb" kustomization --context "$CONTEXT" -n "$NAMESPACE" "$NAME" | less -K
   reconcile-git:
     shortCut: Shift-R
     confirm: false
@@ -44,6 +48,8 @@ plugins:
     command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         flux
@@ -60,6 +66,8 @@ plugins:
     command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         flux
@@ -76,6 +84,8 @@ plugins:
     background: false
     confirm: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         flux
@@ -92,6 +102,8 @@ plugins:
     background: false
     confirm: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         flux
@@ -108,6 +120,8 @@ plugins:
     command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         flux
@@ -121,9 +135,11 @@ plugins:
     description: Flux reconcile
     scopes:
       - imagerepositories
-    command: sh
+    command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         flux
@@ -137,9 +153,11 @@ plugins:
     description: Flux reconcile
     scopes:
       - imageupdateautomations
-    command: sh
+    command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         flux
@@ -156,6 +174,8 @@ plugins:
     command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         resource=$(echo $RESOURCE_NAME | sed -E 's/ies$/y/' | sed -E 's/ses$/se/' | sed -E 's/(s|es)$//g');
@@ -173,9 +193,11 @@ plugins:
     description: Suspended Helm Releases
     scopes:
       - helmreleases
-    command: sh
+    command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         kubectl get
@@ -190,9 +212,11 @@ plugins:
     description: Suspended Kustomizations
     scopes:
       - kustomizations
-    command: sh
+    command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - >-
         kubectl get
@@ -210,6 +234,8 @@ plugins:
     command: bash
     background: false
     args:
+      - -o
+      - pipefail
       - -c
       - kubectl cnpg status --context $CONTEXT -n $NAMESPACE $NAME | less -KR
   cnpg-psql:
