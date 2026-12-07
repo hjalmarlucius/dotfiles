@@ -101,6 +101,35 @@ gt auth login --host git.hjarl.com
 ```
 Verify: `gt auth status --verify`; `tea-dash` shows your pull requests.
 
+### Thunderbird on mothership
+
+Export local address books and any local calendars from the existing profile.
+Keep that profile available for local mail, contacts, and other data while you
+check the new one. Quit Thunderbird, run `thunderbird -P`, and use
+**Create Profile** to make a profile named `dotfiles-clean` in a new directory.
+Note the directory shown by the wizard and close the profile manager.
+
+```sh
+profile="$HOME/.thunderbird/REPLACE-WITH-NEW-PROFILE-DIRECTORY"
+ln -sT -- "$HOME/dotfiles/custom-mothership/thunderbird/user.js" "$profile/user.js" &&
+    thunderbird -P dotfiles-clean
+```
+
+Try Gmail in the clean profile before importing anything. Select **OAuth2**
+on both `imap.gmail.com:993` and `smtp.gmail.com:465`, with **SSL/TLS** and
+the full Gmail address as the username. Complete sign-in in the Google
+window. [Gmail setup documentation](https://support.google.com/mail/answer/7126229)
+
+Re-add the existing IMAP account, network calendars and CardDAV address
+books, then import the local exports. Install the Norwegian Bokmål dictionary
+as the only add-on to leave out tbkeys-lite.
+[Thunderbird dictionaries](https://services.addons.thunderbird.net/nb-no/thunderbird/language-tools/)
+
+In the Inbox column picker, select Attachment, Starred, Subject,
+Correspondents and Date. Use **Apply columns to** if you want the same columns
+in other folders. Check mail, calendars and contacts before making
+`dotfiles-clean` the default from Profile Manager (`thunderbird -P`).
+
 ## 6. Out of memory: kill the user's programs first
 
 `OOMScoreAdjust` only works in services (systemd ignores it in `user.slice`, where
