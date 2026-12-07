@@ -2,25 +2,32 @@ vim.g.mapleader = vim.keycode(" ")
 vim.g.maplocalleader = vim.keycode("\\")
 vim.opt.langmap = "ø:"
 
+-- A pane started over SSH can be missing the Wayland environment from a local reattach.
+if vim.env.TMUX and not vim.env.WAYLAND_DISPLAY and vim.fn.executable("tmux") == 1 then
+    local result = vim.system({ "tmux", "show-environment" }, { text = true }):wait(500)
+    if result.code == 0 then
+        local session = {}
+        for line in result.stdout:gmatch("[^\n]+") do
+            local name, value = line:match("^([%u_]+)=(.+)$")
+            if name then session[name] = value end
+        end
+        if session.WAYLAND_DISPLAY and not session.SSH_CONNECTION then
+            vim.env.WAYLAND_DISPLAY = session.WAYLAND_DISPLAY
+            vim.env.XDG_RUNTIME_DIR = session.XDG_RUNTIME_DIR or vim.env.XDG_RUNTIME_DIR
+            vim.env.DBUS_SESSION_BUS_ADDRESS = session.DBUS_SESSION_BUS_ADDRESS or vim.env.DBUS_SESSION_BUS_ADDRESS
+        end
+    end
+end
+
 -- general options
 vim.opt.shell = "/usr/bin/zsh"
 vim.g.BASH_Ctrl_j = "off"
 vim.g.BASH_Ctrl_l = "off"
 vim.opt.clipboard:append("unnamedplus")
 
--- Only force OSC 52 over SSH; locally, use the native Wayland/X11 clipboard to avoid paste delays
-if vim.env.SSH_TTY then
-    vim.g.clipboard = {
-        name = "OSC 52",
-        copy = {
-            ["+"] = require("vim.ui.clipboard.osc52").copy("+"),
-            ["*"] = require("vim.ui.clipboard.osc52").copy("*"),
-        },
-        paste = {
-            ["+"] = require("vim.ui.clipboard.osc52").paste("+"),
-            ["*"] = require("vim.ui.clipboard.osc52").paste("*"),
-        },
-    }
+-- Prefer the Wayland clipboard when available and keep OSC 52 for SSH.
+if not vim.env.WAYLAND_DISPLAY and (vim.env.SSH_TTY or (vim.env.SSH_CONNECTION and not vim.env.DISPLAY)) then
+    vim.g.clipboard = "osc52"
 end
 
 vim.opt.cursorline = true
