@@ -8,29 +8,29 @@ window {
   background-size: cover;
   background-repeat: no-repeat;
   background-position: center;
-  background-color: #0a0a0a;
+  background-color: #0f1414;
 }
 #clock-label {
   font-family: JetBrainsMono;
   font-size: 64px;
-  color: #00e5ff;
+  color: #55e0ec;
 }
 #unlock-button {
-  background-color: rgba(10, 10, 10, 0.8);
-  border: 2px solid #333333;
+  background-color: rgba(24, 29, 30, 0.85);
+  border: 2px solid #485a5b;
   padding: 4px;
-  color: #ffffff;
+  color: #eef1f2;
 }
 #unlock-button:hover {
-  border-color: #00e5ff;
-  background-color: #000000;
+  border-color: #55e0ec;
+  background-color: #0f1414;
 }
 #input-field {
-  background-color: rgba(0, 0, 0, 0.8);
-  border: 2px solid #00e5ff;
+  background-color: rgba(15, 20, 20, 0.85);
+  border: 2px solid #55e0ec;
   padding-top: 5px;
   padding-bottom: 5px;
-  color: #ffffff;
+  color: #eef1f2;
 }
 #input-label {
   font-size: 0px;
