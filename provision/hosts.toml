@@ -37,7 +37,6 @@ utils = ["uv", "gdu", "unzip", "jq", "bluetui", "scc", "ufw", "haproxy"]
 agents = ["claude-code", "openai-codex", "antigravity-cli", "repomix"]
 gittools = [
     "tig",
-    "diff-so-fancy",
     "git-secret",
     "git-delta",
     "git-lfs",
@@ -53,20 +52,16 @@ readers = [
     "zathura-djvu",
     "zathura-ps",
     "typst",
-    "okular",
-    "calligra",
     "libreoffice-fresh",
 ]
 mediaviewers = [
     # video
-    "vlc",
     "mpv",
     "protobuf",
     "yt-dlp",
     "v4l-utils",
     # photos
     "qimgv",
-    "krita",  # yazi opener
     "kimageformats5",  # heif support
     # music
     "quodlibet",
@@ -79,7 +74,6 @@ mediaviewers = [
 filebrowsers = [
     "yazi",
     "pcmanfm",
-    "thunar",
     "ouch",
     "gparted",
     "sshfs",
@@ -92,7 +86,6 @@ filebrowsers = [
 ]
 netbrowsers = [
     "qutebrowser",
-    "firefox",
     "google-chrome",
     "w3m",
     "python-adblock",  # for qutebrowser ad blocker
@@ -114,7 +107,6 @@ emailcalrss = [
     "python-aiohttp-oauthlib",  # for google vdirsyncer
 ]
 monitors = [
-    "htop",  # hardware
     "btop",  # hardware
     "nvtop",  # gpu
     "systemctl-tui",  # systemd
@@ -122,7 +114,7 @@ monitors = [
     "sysstat",
     "lm_sensors",  # waybar
 ]
-apps = ["keepassxc", "bitwarden", "qalculate-gtk"]
+apps = ["bitwarden", "qalculate-gtk"]
 sway = [
     "xdg-terminal-exec",
     # EndeavourOS's sway edition has these; our config calls them
@@ -147,7 +139,6 @@ sway = [
     "eos-qogir-icons",  # cursor and icons
     "swaync",  # notifications
     "fuzzel",  # launcher
-    "nwg-drawer",  # app menu
     "swappy",  # screenshots
     "wf-recorder",  # screen recording
     # visuals
@@ -161,7 +152,7 @@ sway = [
     "wev",  # debugging of ui
 ]
 rclone = ["rclone"]  # its config is linked only with this group
-remotedata = ["dropbox", "minio-client"]
+remotedata = ["minio-client"]
 screensharing = ["wireplumber"]
 workstation = [
     "remmina-plugin-rdesktop",  # with remmina
@@ -259,6 +250,17 @@ virtwin = [
 "wezterm-git" = "not used 2026-11, foot is"
 "glances" = "not used 2026-11, btop is"
 "ranger" = "dropped 2026-11, yazi is used"
+"diff-so-fancy" = "dropped 2026-12, delta is used"
+"nwg-drawer" = "dropped 2026-12, fuzzel is used"
+"thunar" = "dropped 2026-12, pcmanfm and yazi are used"
+"firefox" = "dropped 2026-12, qutebrowser and chrome are used"
+"calligra" = "dropped 2026-12, libreoffice is used"
+"okular" = "dropped 2026-12, zathura and sioyek are used"
+"krita" = "dropped 2026-12"
+"dropbox" = "dropped 2026-12"
+"htop" = "dropped 2026-12, btop is used"
+"keepassxc" = "dropped 2026-12, bitwarden and pass are used"
+"vlc" = "dropped 2026-12, mpv is used"
 "~/.config/ranger" = "config dropped 2026-11"
 "~/.config/discordo" = "config dropped 2026-10"
 "~/.config/helix" = "config dropped 2026-10"

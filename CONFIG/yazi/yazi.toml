@@ -14,14 +14,14 @@ max_height = 1500
 # mime types as yazi has them: without the x- and vnd. prefixes
 prepend_rules = [
   # Directories
-  { mime = "folder/*", use = [ "thunar", "pcmanfm", "open" ] },
+  { mime = "folder/*", use = [ "pcmanfm", "open" ] },
 
   # Certificates
   { url = "*.{crt,pem,cer}", use = [ "nvim", "cert", "bat", "open" ] },
   { url = "*.der", use = [ "cert", "open" ] },
 
   # Web pages
-  { mime = "text/html", use = [ "nvim", "qutebrowser", "firefox", "chrome", "w3m", "bat", "open" ] },
+  { mime = "text/html", use = [ "nvim", "qutebrowser", "chrome", "w3m", "bat", "open" ] },
 
   # Text & Code
   { url = "*.csv", use = "text" },
@@ -31,17 +31,17 @@ prepend_rules = [
   { mime = "inode/empty", use = [ "nvim", "open" ] },
 
   # PDF & Documents
-  { mime = "application/pdf", use = [ "zathura", "sioyek", "okular", "xournalpp", "chrome", "firefox", "open" ] },
-  { mime = "application/openxmlformats-officedocument.*", use = [ "libreoffice", "calligra", "open" ] },
-  { mime = "application/oasis.opendocument.*", use = [ "libreoffice", "calligra", "open" ] },
+  { mime = "application/pdf", use = [ "zathura", "sioyek", "xournalpp", "chrome", "open" ] },
+  { mime = "application/openxmlformats-officedocument.*", use = [ "libreoffice", "open" ] },
+  { mime = "application/oasis.opendocument.*", use = [ "libreoffice", "open" ] },
 
   # Images
-  { mime = "image/heic", use = [ "swappy", "krita", "open" ] },
-  { mime = "image/*", use = [ "qimgv", "swappy", "krita", "open" ] },
+  { mime = "image/heic", use = [ "swappy", "open" ] },
+  { mime = "image/*", use = [ "qimgv", "swappy", "open" ] },
 
   # Video & Audio
-  { mime = "video/*", use = [ "mpv", "vlc", "open" ] },
-  { mime = "audio/*", use = [ "quodlibet", "mpv", "vlc", "open" ] },
+  { mime = "video/*", use = [ "mpv", "open" ] },
+  { mime = "audio/*", use = [ "quodlibet", "mpv", "open" ] },
 
   # Archives
   { mime = "application/zip", use = [ "ouch", "file-roller", "open" ] },
@@ -68,35 +68,29 @@ cert = [ { run = "openssl x509 -text -noout -in %s | less", block = true, desc =
 # --- PDFs (Orphaned GUI Apps) ---
 zathura = [ { run = "zathura %s", orphan = true, desc = "Zathura" } ]
 sioyek = [ { run = "env QT_QPA_PLATFORM=xcb sioyek %s", orphan = true, desc = "Sioyek" } ]
-okular = [ { run = "okular %s", orphan = true, desc = "Okular" } ]
 xournalpp = [ { run = "xournalpp %s", orphan = true, desc = "Xournal++" } ]
 
 # --- Browsers (Orphaned GUI Apps) ---
 chrome = [ { run = "google-chrome-stable %s", orphan = true, desc = "Chrome" } ]
-firefox = [ { run = "firefox %s", orphan = true, desc = "Firefox" } ]
 qutebrowser = [ { run = "qutebrowser %s", orphan = true, desc = "Qutebrowser" } ]
 w3m = [ { run = "w3m %s", block = true, desc = "w3m" } ]
 
 # --- Media: Video / Audio (Orphaned GUI Apps) ---
 mpv = [ { run = "mpv %s", orphan = true, desc = "MPV" } ]
-vlc = [ { run = "vlc %s", orphan = true, desc = "VLC" } ]
 quodlibet = [ { run = "quodlibet %s", orphan = true, desc = "quod libet" } ]
 
 # --- Images (Orphaned GUI Apps) ---
 qimgv = [ { run = "qimgv %s", orphan = true, desc = "qimgv" } ]
 swappy = [ { run = "swappy -f %s", orphan = true, desc = "swappy" } ]
-krita = [ { run = "krita %s", orphan = true, desc = "krita" } ]
 
 # --- Office Documents (Orphaned GUI Apps) ---
 libreoffice = [ { run = "libreoffice %s", orphan = true, desc = "LibreOffice" } ]
-calligra = [ { run = "calligrawords %s", orphan = true, desc = "Calligra" } ]
 
 # --- Archives ---
 ouch = [ { run = "ouch d %s", block = true, desc = "Extract here with ouch" } ]
 file-roller = [ { run = "file-roller %s", orphan = true, desc = "File Roller" } ]
 
 # --- Directories (Orphaned GUI Apps) ---
-thunar = [ { run = "thunar %s", orphan = true, desc = "Thunar" } ]
 pcmanfm = [ { run = "pcmanfm %s", orphan = true, desc = "PCManFM" } ]
 
 [input]

@@ -62,9 +62,6 @@ set $term footclient
 # Application launcher
 set $launcher fuzzel
 
-# Application menu
-set $menu nwg-drawer
-
 # Power Menu
 set $powermenu ~/.config/sway/scripts/power_menu.sh
 
@@ -87,8 +84,6 @@ bindsym {
   $mod+Shift+e exec $powermenu
   # Start your launcher
   $mod+d exec $launcher
-  # Menu
-  $mod+Shift+d exec $menu
   # Activities
   $mod+p exec ~/.config/sway/scripts/window_switcher.sh
 }
@@ -315,9 +310,6 @@ exec {
 exec_always {
     # lock and turn screens off when idle
     ~/.config/sway/scripts/idle.sh
-
-    # nwg-drawer
-    nwg-drawer -r -term footclient -fm pcmanfm -c 7 -is 90 -mb 10 -ml 50 -mr 50 -mt 10
 }
 
 # ------------------------------------------
@@ -341,7 +333,6 @@ for_window [title="Picture in picture"] floating enable, sticky enable
 for_window [title="Save File"] floating enable
 for_window [instance="matplotlib"] floating enable
 for_window [app_id="qalculate-gtk"] floating enable
-for_window [app_id="firefox" title="Firefox — Sharing Indicator"] kill
 # only thunderbird main window as float
 for_window [app_id="org.mozilla.Thunderbird" title="^((?!Mozilla Thunderbird).)*$"] floating enable
 
@@ -354,7 +345,6 @@ for_window [app_id="(?i)^steam$" title="^Steam$"] floating disable
 focus_on_window_activation smart
 
 # Inhibit idle
-for_window [app_id="firefox"] inhibit_idle fullscreen
 for_window [app_id="(?i)^chromium$"] inhibit_idle fullscreen
 
 # Don't allow applications to inhibit shortcuts, i.e. grab total control of the
