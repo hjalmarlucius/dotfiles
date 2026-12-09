@@ -1,6 +1,6 @@
 [core]
     filemode = false
-    pager = less -R
+    pager = delta
     autocrlf = input
     editor = nvim
 [user]
@@ -21,7 +21,6 @@
     navigate = true
     light = false
     line-numbers = true
-    side-by-side = true
     features = decorations
     minus-style = bold red
     minus-non-emph-style = bold red
