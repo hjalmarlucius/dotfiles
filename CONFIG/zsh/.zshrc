@@ -12,7 +12,7 @@ export HISTSIZE=200000
 export SAVEHIST=200000
 
 # --- aliases ---
-alias ls='ls --color=auto -Ah'
+alias ls='eza -Ah'
 alias ..='cd ..'
 alias ...='cd ../..'
 alias sioyek="QT_QPA_PLATFORM=xcb sioyek"
@@ -90,8 +90,6 @@ catai_run() {
   fi
 }
 alias catai='noglob catai_run'
-alias cataid='noglob catai_run -d'
-alias cataiy='noglob catai_run -y'
 
 _catai() {
   _arguments -s -S \
@@ -108,7 +106,7 @@ compdef _catai catai_run catai
 # --- div plugins ---
 # autosuggestions must come before atuin
 source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
-eval "$(zoxide init zsh)"
+eval "$(zoxide init zsh --cmd cd)"
 eval "$(starship init zsh)"
 
 # --- vi mode ---
