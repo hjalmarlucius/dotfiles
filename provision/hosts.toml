@@ -253,7 +253,6 @@ virtwin = [
 "diff-so-fancy" = "dropped 2026-12, delta is used"
 "nwg-drawer" = "dropped 2026-12, fuzzel is used"
 "thunar" = "dropped 2026-12, pcmanfm and yazi are used"
-"firefox" = "dropped 2026-12, qutebrowser and chrome are used"
 "calligra" = "dropped 2026-12, libreoffice is used"
 "okular" = "dropped 2026-12, zathura and sioyek are used"
 "krita" = "dropped 2026-12"
