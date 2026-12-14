@@ -4,6 +4,8 @@
 # The /statusline picker writes here instead.
 check_for_update_on_startup = false # pacman updates it
 hide_agent_reasoning = true
+model = "gpt-6.2-astra"
+model_reasoning_effort = "xhigh"
 
 [tui]
 vim_mode_default = true
@@ -13,6 +15,10 @@ show_server_version_notice = false
 alternate_screen = "always"
 collapse_turn_details = true
 status_line = ["model", "project-name", "git-branch", "context-used", "weekly-limit"]
+screen_reader_detection_done = true
 
 [tui.effects]
 welcome = false
+
+[projects."/home/hjalmarlucius/src/hjarl/core"]
+trust_level = "trusted"

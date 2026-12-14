@@ -16,7 +16,6 @@ alias ls='eza -Ah'
 alias ..='cd ..'
 alias ...='cd ../..'
 alias sioyek="QT_QPA_PLATFORM=xcb sioyek"
-alias codex='codex -p dotfiles'  # settings in ~/.codex/dotfiles.config.toml
 
 alias prs='gt pr list --select'
 alias issues='gt issue list --select'

@@ -77,3 +77,4 @@
     helper = /usr/lib/git-core/git-credential-libsecret
 [credential "https://git.hjarl.com"]
 	useHttpPath = true
+	helper = !GITEA_CLI_CONFIG_DIR=/home/hjalmarlucius/.config/gitea-cli /usr/bin/gt auth git-credential --host https://git.hjarl.com
