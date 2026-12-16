@@ -1,3 +1,4 @@
+# K9s substitutes variables before running Bash. Pass them as arguments after $0.
 plugins:
   toggle-helmrelease:
     shortCut: Shift-T
@@ -12,13 +13,17 @@ plugins:
       - pipefail
       - -c
       - |-
-        suspended=$(kubectl --context "$CONTEXT" get helmreleases -n "$NAMESPACE" "$NAME" -o 'jsonpath={.spec.suspend}') || exit $?
+        suspended=$(kubectl --context "$1" get helmreleases -n "$2" "$3" -o 'jsonpath={.spec.suspend}') || exit $?
         case "$suspended" in
           true) verb=resume ;;
           false|'') verb=suspend ;;
           *) printf 'Unexpected suspend value: %s\n' "$suspended" >&2; exit 1 ;;
         esac
-        flux "$verb" helmrelease --context "$CONTEXT" -n "$NAMESPACE" "$NAME" | less -K
+        flux "$verb" helmrelease --context "$1" -n "$2" "$3" | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   toggle-kustomization:
     shortCut: Shift-T
     confirm: true
@@ -32,13 +37,17 @@ plugins:
       - pipefail
       - -c
       - |-
-        suspended=$(kubectl --context "$CONTEXT" get kustomizations -n "$NAMESPACE" "$NAME" -o 'jsonpath={.spec.suspend}') || exit $?
+        suspended=$(kubectl --context "$1" get kustomizations -n "$2" "$3" -o 'jsonpath={.spec.suspend}') || exit $?
         case "$suspended" in
           true) verb=resume ;;
           false|'') verb=suspend ;;
           *) printf 'Unexpected suspend value: %s\n' "$suspended" >&2; exit 1 ;;
         esac
-        flux "$verb" kustomization --context "$CONTEXT" -n "$NAMESPACE" "$NAME" | less -K
+        flux "$verb" kustomization --context "$1" -n "$2" "$3" | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   reconcile-git:
     shortCut: Shift-R
     confirm: false
@@ -54,9 +63,13 @@ plugins:
       - >-
         flux
         reconcile source git
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
+        --context "$1"
+        -n "$2" "$3"
         | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   reconcile-hr:
     shortCut: Shift-R
     confirm: false
@@ -72,9 +85,13 @@ plugins:
       - >-
         flux
         reconcile helmrelease
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
+        --context "$1"
+        -n "$2" "$3"
         | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   reconcile-helm-repo:
     shortCut: Shift-Z
     description: Flux reconcile
@@ -90,9 +107,13 @@ plugins:
       - >-
         flux
         reconcile source helm
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
+        --context "$1"
+        -n "$2" "$3"
         | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   reconcile-oci-repo:
     shortCut: Shift-Z
     description: Flux reconcile
@@ -108,9 +129,13 @@ plugins:
       - >-
         flux
         reconcile source oci
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
+        --context "$1"
+        -n "$2" "$3"
         | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   reconcile-ks:
     shortCut: Shift-R
     confirm: false
@@ -126,9 +151,13 @@ plugins:
       - >-
         flux
         reconcile kustomization
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
+        --context "$1"
+        -n "$2" "$3"
         | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   reconcile-ir:
     shortCut: Shift-R
     confirm: false
@@ -144,9 +173,13 @@ plugins:
       - >-
         flux
         reconcile image repository
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
+        --context "$1"
+        -n "$2" "$3"
         | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   reconcile-iua:
     shortCut: Shift-R
     confirm: false
@@ -162,9 +195,13 @@ plugins:
       - >-
         flux
         reconcile image update
-        --context $CONTEXT
-        -n $NAMESPACE $NAME
+        --context "$1"
+        -n "$2" "$3"
         | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   trace:
     shortCut: Shift-1
     confirm: false
@@ -178,14 +215,21 @@ plugins:
       - pipefail
       - -c
       - >-
-        resource=$(echo $RESOURCE_NAME | sed -E 's/ies$/y/' | sed -E 's/ses$/se/' | sed -E 's/(s|es)$//g');
+        resource=$(printf '%s\n' "$4" | sed -E 's/ies$/y/' | sed -E 's/ses$/se/' | sed -E 's/(s|es)$//g');
         flux
         trace
-        --context $CONTEXT
-        --kind $resource
-        --api-version $RESOURCE_GROUP/$RESOURCE_VERSION
-        --namespace $NAMESPACE $NAME
+        --context "$1"
+        --kind "$resource"
+        --api-version "$5/$6"
+        --namespace "$2" "$3"
         | less -K
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
+      - $RESOURCE_NAME
+      - $RESOURCE_GROUP
+      - $RESOURCE_VERSION
   # credits: https://github.com/fluxcd/flux2/discussions/2494
   get-suspended-helmreleases:
     shortCut: Shift-U
@@ -201,11 +245,13 @@ plugins:
       - -c
       - >-
         kubectl get
-        --context $CONTEXT
+        --context "$1"
         --all-namespaces
         helmreleases.helm.toolkit.fluxcd.io -o json
         | jq -r '.items[] | select(.spec.suspend==true) | [.metadata.namespace,.metadata.name,.spec.suspend] | @tsv'
         | less -K
+      - k9s
+      - $CONTEXT
   get-suspended-kustomizations:
     shortCut: Shift-U
     confirm: false
@@ -220,11 +266,13 @@ plugins:
       - -c
       - >-
         kubectl get
-        --context $CONTEXT
+        --context "$1"
         --all-namespaces
         kustomizations.kustomize.toolkit.fluxcd.io -o json
         | jq -r '.items[] | select(.spec.suspend==true) | [.metadata.name,.spec.suspend] | @tsv'
         | less -K
+      - k9s
+      - $CONTEXT
   cnpg-status:
     shortCut: Shift-I
     confirm: false
@@ -237,7 +285,11 @@ plugins:
       - -o
       - pipefail
       - -c
-      - kubectl cnpg status --context $CONTEXT -n $NAMESPACE $NAME | less -KR
+      - kubectl cnpg status --context "$1" -n "$2" "$3" | less -KR
+      - k9s
+      - $CONTEXT
+      - $NAMESPACE
+      - $NAME
   cnpg-psql:
     shortCut: Shift-Q
     confirm: true
