@@ -124,6 +124,36 @@ def entries_ok() -> bool | None:
     )
 
 
+def image_executable(listing: str, shell: str) -> bool:
+    """Follow directory and shell symlinks inside the image, including /bin -> usr/bin."""
+    if not shell.startswith("/"):
+        return False
+    links = {}
+    executables = set()
+    for line in listing.splitlines():
+        fields = line.split(maxsplit=8)
+        if len(fields) != 9:
+            continue
+        mode, size, entry = fields[0], fields[4], fields[8]
+        name, _, target = entry.partition(" -> ")
+        path = Path("/") / name
+        if mode.startswith("l") and target:
+            links[path] = target
+        elif mode.startswith("-") and "x" in mode and size != "0":
+            executables.add(path)
+
+    path = Path(shell)
+    for _ in range(40):  # bound broken symlink chains
+        for prefix in (*reversed(path.parents), path):
+            if prefix in links:
+                dest = prefix.parent / links[prefix] / path.relative_to(prefix)
+                path = Path(os.path.normpath(dest))
+                break
+        else:
+            return path in executables
+    return False
+
+
 def root_shell_allowed(image: tuple[str, ...], listing: str) -> bool:
     """Check the image's root account against the shells Dropbear accepts."""
     passwd = gate.read_as_root(*image, "--file", "etc/passwd") or ""
@@ -135,6 +165,8 @@ def root_shell_allowed(image: tuple[str, ...], listing: str) -> bool:
     else:
         return False
 
+    if not image_executable(listing, shell):
+        return False
     if not re.search(r" etc/shells(?: -> .*)?$", listing, re.MULTILINE):
         return shell in ("/bin/sh", "/bin/csh")  # glibc getusershell() fallback
     shells = gate.read_as_root(*image, "--file", "etc/shells") or ""
