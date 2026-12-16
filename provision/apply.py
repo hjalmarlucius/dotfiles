@@ -5,6 +5,7 @@
 # ///
 """Install the owner's dotfiles and packages on this host (see manual.md too)."""
 
+import subprocess
 import sys
 from collections.abc import Callable
 from functools import partial
@@ -55,6 +56,8 @@ def main() -> None:
             if (not args.only or step in args.only) and act() is False:
                 gate.warn(f"stopped after {step}: the rest needs it")
                 break
+    except (OSError, subprocess.CalledProcessError) as err:
+        gate.failed.append(str(err))
     except KeyboardInterrupt:
         gate.failed.append("stopped with Ctrl-C")
     finally:

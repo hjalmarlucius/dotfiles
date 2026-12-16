@@ -69,14 +69,30 @@ def audit(event: str, info: tuple) -> None:
         raise RuntimeError(f"a dry run must not do this: {event} {info}")
 
 
-def query(*cmd: str, cwd: Path = DOTFILES, check: bool = False) -> str:
+def query(*cmd: str, cwd: Path = DOTFILES) -> str:
     """Output of a command that only reads."""
     assert is_query(cmd), cmd
-    result = subprocess.run(
-        cmd, cwd=cwd, stdout=subprocess.PIPE, text=True, check=False
-    )
-    if check and result.returncode:
-        sys.exit(f"failed: {shlex.join(cmd)}")
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
+    if result.stderr:
+        print(result.stderr, end="", file=sys.stderr)
+    code, output = result.returncode, result.stdout.strip()
+    if cmd[:2] == ("pacman", "-T") and code == 127:
+        missing = set(output.split())
+        if missing and missing <= set(cmd[2:]):
+            return result.stdout  # unsatisfied dependencies
+    filtered = cmd in (("pacman", "-Qqd"), ("pacman", "-Qqet"), ("pacman", "-Qqtt"))
+    if filtered and code == 1 and not output and not result.stderr:
+        return ""  # no packages matched the filter
+    if cmd[0] == "systemctl" and (cmd[-2], code, output) in {
+        ("is-enabled", 1, "disabled"),
+        ("is-enabled", 4, "not-found"),
+        ("is-active", 3, "inactive"),
+        ("is-active", 3, "failed"),
+    }:
+        return output
+    if cmd == ("gt", "auth", "status") and code == 1:
+        return ""  # setup_common warns about missing login
+    result.check_returncode()
     return result.stdout
 
 
@@ -91,7 +107,7 @@ def read_as_root(*cmd: str) -> str | None:
         stdout=subprocess.PIPE,
         text=True,
         errors="replace",
-        check=False,
+        check=True,
     )
     return result.stdout
 

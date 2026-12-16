@@ -31,9 +31,10 @@ def install(packages: set[str]) -> bool:
         missing = [p for p in missing if not matches(p, pins)]
     else:  # -T prints those that nothing installed provides
         missing = gate.query("pacman", "-T", *missing).split()
-    installed = not missing or gate.run("yay", "-S", *missing)
+    if missing and not gate.run("yay", "-S", *missing):
+        return False
     # marked as dependencies, they would go when orphans are removed
     implicit = sorted(packages & set(gate.query("pacman", "-Qqd").split()))
     if implicit:
-        gate.run("sudo", "pacman", "-D", "--asexplicit", *implicit)
-    return installed
+        return gate.run("sudo", "pacman", "-D", "--asexplicit", *implicit)
+    return True

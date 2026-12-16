@@ -23,7 +23,7 @@ GROUP_CONFIGS = {"k9s": "k8s", "rclone": "rclone"}
 
 
 def list_files(root: Path, *options: str) -> list[str]:
-    output = gate.query("git", "ls-files", "-z", *options, cwd=root, check=True)
+    output = gate.query("git", "ls-files", "-z", *options, cwd=root)
     return [name for name in output.split("\0") if name]
 
 
