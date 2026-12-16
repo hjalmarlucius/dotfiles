@@ -59,7 +59,7 @@
         "format": "Systemd ✗ {nr_failed}",
         "system": true, // Monitor failed systemwide units.
         "user": true, // Monitor failed user units.
-        "on-click": "swaymsg exec 'footclient --app-id floating_shell --window-size-chars 250x45 systemctl-tui'"
+        "on-click": "footclient --app-id floating_shell --window-size-chars 140x42 -e ~/.config/waybar/failed-units"
     },
 
 // Configuration - modules-right
