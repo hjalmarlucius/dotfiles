@@ -47,6 +47,7 @@ def main():
         files &= dirty
 
     out = sys.stdout.buffer
+    out_stat = os.fstat(out.fileno())
     written = 0
     for path in sorted(files):
         full = cwd / path
@@ -55,6 +56,8 @@ def main():
         if PRIVATE_DIRS.intersection(full.parts) or path.is_symlink() or not path.is_file():
             continue
         with path.open("rb") as src:
+            if os.path.samestat(os.fstat(src.fileno()), out_stat):
+                continue
             head = src.read(8000)
             if not head or b"\0" in head:
                 continue
