@@ -2,14 +2,11 @@
 
 import os
 import pwd
-import re
 import shutil
-import tomllib
 
 import gate
 from copies import copy_system_files
 from links import delete, into_checkout, may_delete
-from options import args
 from paths import CFG, CUSTOM, DOTFILES, HOME
 from tables import UNITS
 
@@ -51,27 +48,10 @@ def setup_yazi() -> None:
     older versions linked it to the checkout."""
     plugins, old = CFG / "yazi/plugins", DOTFILES / "CONFIG/yazi/plugins"
     linked = into_checkout(plugins)
-    if linked:
-        gate.do(f"remove the folder link {plugins}", plugins.unlink)
+    if linked and not gate.do(f"remove the folder link {plugins}", plugins.unlink):
+        return
     if not gate.run("ya", "pkg", "install") and linked and not plugins.exists():
         gate.do(f"link {plugins} -> {old} again", plugins.symlink_to, old)
-        return
-    if not old.is_dir():
-        return
-    package = tomllib.loads((DOTFILES / "CONFIG/yazi/package.toml").read_text())
-    listed = {
-        re.split("[/:]", dep["use"])[-1] + ".yazi" for dep in package["plugin"]["deps"]
-    }
-    unknown = {path.name for path in old.iterdir()} - listed
-    missing = {name for name in listed if not (plugins / name).is_dir()}
-    in_place = plugins.is_dir() and not into_checkout(plugins) and not missing
-    if unknown or not (in_place or args.dry_run):
-        gate.warn(
-            f"{old} is kept; not in package.toml: {sorted(unknown)}; "
-            f"not installed: {sorted(missing)}"
-        )
-    elif gate.confirm(f"remove {old}, now that {plugins} replaces it?"):
-        gate.do(f"remove {old}", shutil.rmtree, old)
 
 
 def setup_antigravity() -> None:

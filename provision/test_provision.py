@@ -592,16 +592,19 @@ def check_yazi(home: Path) -> None:
     link.symlink_to(old)
     in_child(home, "works = False\n" + YAZI)
     assert link.is_symlink(), "the link is put back when ya fails"
-    (old / "own.yazi").mkdir()
+    tracked = old / "edit-selection.yazi/main.lua"
+    tracked.parent.mkdir()
+    tracked.write_text("return {}")
+    before = snapshot(old)
     out = in_child(home, "works = True\n" + YAZI)
-    assert "own.yazi" in out
-    assert old.is_dir(), "a plugin that is not in package.toml is kept"
+    assert "not in package.toml" not in out
+    assert snapshot(old) == before
     assert (link / "git.yazi").is_dir()
-    (old / "own.yazi").rmdir()
-    in_child(home, "works = False\noptions.args.dry_run = True\n" + YAZI)
-    assert old.is_dir()
+    tracked.unlink()
+    tracked.parent.rmdir()
+    # Even a checkout containing only recognized names is not ours to delete.
     in_child(home, "works = True\n" + YAZI.replace("if works:", "if False:"))
-    assert not old.exists()
+    assert (old / "git.yazi").is_dir()
 
 
 if __name__ == "__main__":
