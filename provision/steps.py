@@ -18,10 +18,17 @@ FONT_URL = "https://raw.githubusercontent.com/SUNET/static_sunet_se/refs/heads/m
 
 
 def enable(unit: str, sudo: tuple[str, ...] = ("sudo",), *options: str) -> None:
-    if gate.query("systemctl", *options, "is-enabled", unit).strip() != "enabled":
+    enabled = gate.query("systemctl", *options, "is-enabled", unit).strip()
+    if enabled == "disabled":
         gate.run(*sudo, "systemctl", *options, "enable", "--now", unit)
-    elif gate.query("systemctl", *options, "is-active", unit).strip() != "active":
-        gate.run(*sudo, "systemctl", *options, "start", unit)
+    elif enabled in ("enabled", "enabled-runtime"):
+        active = gate.query("systemctl", *options, "is-active", unit).strip()
+        if active in ("inactive", "failed"):
+            gate.run(*sudo, "systemctl", *options, "start", unit)
+        elif active not in ("active", "activating", "reloading"):
+            gate.failed.append(f"{unit}: unexpected active state {active!r}")
+    else:
+        gate.failed.append(f"{unit}: cannot enable from state {enabled!r}")
 
 
 def setup_common() -> None:

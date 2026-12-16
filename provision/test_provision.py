@@ -135,6 +135,48 @@ assert not packages.install({"fd"})
     assert out == "RUN sudo pacman -D --asexplicit mpv\nRUN yay -S fd\n", out
 
 
+def check_query_failures(home: Path) -> None:
+    in_child(
+        home,
+        r"""
+from unittest.mock import patch
+def result(cmd, **kwargs):
+    answer = subprocess.CompletedProcess(cmd, code, data, "")
+    if kwargs.get("check"):
+        answer.check_returncode()
+    return answer
+
+with patch.object(subprocess, "run", result):
+    gate.run = lambda *a: sys.exit("unexpected write")
+    packages.PINS = {}
+    code, data = 127, "fd\n"
+    assert gate.query("pacman", "-T", "fd").split() == ["fd"]
+    code, data = 4, "not-found\n"
+    assert gate.query("systemctl", "--user", "is-enabled", "gone.service") == "not-found"
+    for code, data in ((1, ""), (127, ""), (127, "bogus"), (1, "partial\n")):
+        for call in (
+            lambda: packages.install({"fd"}),
+            lambda: steps.enable("unknown.service"),
+            lambda: gate.read_as_root("cat", "unreadable"),
+        ):
+            try:
+                call()
+            except subprocess.CalledProcessError:
+                pass
+            else:
+                raise AssertionError((call, code, data))
+    code, data = 0, ""
+    assert gate.read_as_root("cat", "empty") == ""
+    with patch.object(gate, "query", side_effect=["enabled", ""]):
+        steps.enable("unknown.service")
+        assert gate.failed
+    gate.failed.clear()
+    steps.enable("unknown.service")
+    assert gate.failed
+""",
+    )
+
+
 def check_pins(home: Path) -> None:
     out = in_child(
         home,
@@ -202,7 +244,7 @@ def check_keeps(home: Path) -> None:
     assert (home / ".gtkrc-2.0").is_dir()
     (home / ".gitconfig").unlink()
     (home / ".gitconfig").mkdir()  # git fails on this
-    stop = "try: links.link_all([])\nexcept SystemExit: pass\nelse: sys.exit(1)"
+    stop = "try: links.link_all([])\nexcept subprocess.CalledProcessError: pass\nelse: sys.exit(1)"
     in_child(home, option + stop)
 
 
@@ -281,6 +323,13 @@ def check_main(home: Path) -> None:
     out = in_child(home, broken + MAIN + "assert status == 1, status")
     assert "FAILED: 1\n  false" in out, out
     stop = "host, options, works = 'sl3', [], True\n"
+    failed_query = MAIN.replace(
+        "status = 0",
+        "def fail(*a): raise subprocess.CalledProcessError(1, ['pacman', '-T'])\n"
+        "apply.install = fail\nstatus = 0",
+    )
+    out = in_child(home, stop + failed_query + "assert status == 1 and calls == ['link_all']")
+    assert "FAILED: 1" in out and "pacman" in out
     ctrl_c = "def stop(*a): raise KeyboardInterrupt\nmain_code"
     code = MAIN.replace("status = 0", "apply.link_all = stop\nstatus = 0")
     stop += ctrl_c.replace("main_code", code) + "assert status == 1, status"
