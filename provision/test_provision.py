@@ -190,6 +190,38 @@ def check_skips(home: Path) -> None:
     assert "[]" in in_child(home, code)
 
 
+def check_link_replacement(home: Path) -> None:
+    in_child(
+        home,
+        YES + """
+from unittest.mock import patch
+src, tgt = Path.home() / "source", Path.home() / "target"
+src.write_text("new")
+for kind in ("file", "link", "directory"):
+    if kind == "directory":
+        tgt.mkdir()
+        (tgt / "mine").write_text("old")
+    elif kind == "link":
+        tgt.symlink_to("original")
+    else:
+        tgt.write_text("old")
+    original = tgt.lstat().st_ino
+    for operation in ("symlink_to", "replace"):
+        gate.failed.clear()
+        with patch.object(Path, operation, side_effect=OSError("simulated")):
+            links.link(src, tgt)
+        assert gate.failed and tgt.lstat().st_ino == original
+        assert not list(tgt.parent.glob(".dotfiles-*"))
+        if kind == "directory":
+            assert (tgt / "mine").read_text() == "old"
+    links.link(src, tgt)
+    assert tgt.readlink() == src
+    assert not list(tgt.parent.glob(".dotfiles-*"))
+    tgt.unlink()
+""",
+    )
+
+
 def check_keeps(home: Path) -> None:
     """No means no, and --overwrite doesn't delete folders or dead links unasked."""
     (home / ".gtkrc-2.0/mine").mkdir(parents=True)

@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import tempfile
 from collections.abc import Iterable
 from difflib import unified_diff
 from functools import partial
@@ -90,9 +91,32 @@ def may_delete(path: Path) -> bool:
     return gate.confirm(f"delete {path} ({shown or 'empty'})?")
 
 
-def make_link(src: Path, tgt: Path) -> None:
+def make_link(src: Path, tgt: Path, folder: bool) -> None:
     tgt.parent.mkdir(parents=True, exist_ok=True)
-    tgt.symlink_to(src)
+    if not os.path.lexists(tgt):
+        tgt.symlink_to(src)
+        return
+
+    # Stage on the same filesystem so replacing a file or link is atomic.
+    stage = Path(tempfile.mkdtemp(dir=tgt.parent, prefix=".dotfiles-"))
+    new, old = stage / "link", stage / "old"
+    try:
+        new.symlink_to(src)
+        if folder:
+            tgt.rename(old)  # a symlink cannot replace a directory directly
+        try:
+            new.replace(tgt)
+        except BaseException:
+            if folder:
+                old.rename(tgt)
+            raise
+        if folder:
+            shutil.rmtree(old)
+    finally:
+        new.unlink(missing_ok=True)
+        # Leave the original recoverable if restoring it also failed.
+        if not old.exists():
+            stage.rmdir()
 
 
 def link(src: Path, tgt: Path) -> None:
@@ -102,15 +126,18 @@ def link(src: Path, tgt: Path) -> None:
         return
     if tgt.is_symlink() and os.readlink(tgt) == str(src):
         return
-    if into_checkout(tgt) or (not tgt.is_symlink() and same(src, tgt)):
-        clear = gate.do(f"remove {tgt}, to link it", tgt.unlink)
-    elif os.path.lexists(tgt):
-        may = may_delete(tgt) if is_folder(tgt) else may_replace(src, tgt)
-        clear = may and delete(tgt)
-    else:
-        clear = True
-    if clear:
-        gate.do(f"link {tgt} -> {src}", make_link, src, tgt)
+    folder = is_folder(tgt)
+    if folder:
+        if not may_delete(tgt):
+            return
+    elif (
+        os.path.lexists(tgt)
+        and not into_checkout(tgt)
+        and (tgt.is_symlink() or not same(src, tgt))
+        and not may_replace(src, tgt)
+    ):
+        return
+    gate.do(f"link {tgt} -> {src}", make_link, src, tgt, folder)
 
 
 def link_tree(source: Path, root: Path, skip: set[str]) -> None:
