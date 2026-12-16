@@ -1,394 +1,75 @@
-#!/usr/bin/env python3.14
-"""
-catai: Collect files in XML tags for LLM context.
-
-Requires Python >= 3.14 (PEP 649/749 deferred annotations, PEP 695 type statements).
-"""
+#!/usr/bin/env python3
+"""Print project text files in path-labelled blocks."""
 
 import argparse
 import os
-import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
-from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import quoteattr
 
-type GlobList = list[str]
-type PathList = list[str]
-
-CREDENTIAL_DIRS = (".ssh", ".gnupg", ".aws", ".kube", ".password-store")
-
-DEFAULT_IGNORES: tuple[str, ...] = (
-    "!.git",
-    "!**/.git/**",
-    "!.env*",
-    # lockfiles by exact name pattern; a bare *lock* would also drop clock.py or blocks/
-    "!*.lock",  # Cargo, poetry, uv, yarn, flake, Gemfile, composer, bun
-    "!*.lockb",  # old bun
-    "!*-lock.json",  # npm package-lock.json
-    "!*-lock.yaml",  # pnpm-lock.yaml
-    "!*-lock.yml",  # conda-lock.yml
-    "!*.lock.json",  # NuGet packages.lock.json
-    "!*.lockfile",  # gradle.lockfile
-    "!*.lock.hcl",  # .terraform.lock.hcl
-    "!*.min.*",
-    # keys and credentials
-    "!*.pem",
-    "!*.key",
-    "!id_rsa*",
-    "!id_ed25519*",
-    "!credentials*",
-    "!*.token",
-    *(f"!{directory}" for directory in CREDENTIAL_DIRS),
-    *(f"!**/{directory}/**" for directory in CREDENTIAL_DIRS),
+PRIVATE_DIRS = {".git", ".gitsecret", ".ssh", ".gnupg", ".aws", ".kube", ".password-store"}
+SKIP = (
+    ".env*", "*.secret", "*.pem", "*.key", "*.token", "id_rsa*", "id_ed25519*",
+    "credentials*", "*.lock", "*.lockb", "*-lock.json", "*-lock.yaml", "*-lock.yml",
+    "*.lock.json", "*.lockfile", "*.lock.hcl", "*.min.*",
 )
 
-EXAMPLES = """
-Examples:
-  catai                                       # Dump entire current repo
-  catai src/                                  # Dump everything inside src/
-  catai packages/**/*.py gists/frontend.py    # Mix globs and explicit files freely
-  catai packages/**/*.py -x packages/**/vega.py
-  catai src -x legacy                         # Everything in src/ except src/legacy/
-  catai src -x '*.test.ts' -x dist            # Exclude multiple patterns
-  catai src '!legacy' '!*.spec.js'            # Exclude using '!' shorthand
-  catai -i src -x vendor                      # Pick files in fzf
-  catai -y                                    # Pick files/folders in Yazi
-  catai -d                                    # Only git-modified & untracked files
-"""
+
+def paths_from(*cmd):
+    result = subprocess.run(cmd, stdout=subprocess.PIPE)
+    # rg --files returns 1 when the search is empty.
+    if result.returncode and not (cmd[0] == "rg" and result.returncode == 1):
+        raise SystemExit(result.returncode)
+    return {Path(os.fsdecode(name)) for name in result.stdout.split(b"\0") if name}
 
 
-@dataclass(slots=True, frozen=True)
-class Config:
-    targets: PathList
-    exclude_globs: GlobList
-    dirty: bool
-    interactive: bool
-    yazi: bool
-    exclusions: list[str]
-    command_fd: int | None
-    print_cmd: bool
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("paths", nargs="*", type=Path, help="files or folders under the current directory")
+    parser.add_argument("-d", "--dirty", action="store_true", help="only staged, modified or untracked files")
+    args = parser.parse_args()
 
+    cwd = Path.cwd()
+    targets = {Path(os.path.abspath(p)) for p in args.paths}
+    for target in targets:
+        if not target.is_relative_to(cwd) or not target.exists():
+            parser.error(f"expected a file or folder under {cwd}: {target}")
 
-def is_glob(pattern: str) -> bool:
-    """Return True if the string contains glob metacharacters."""
-    return any(ch in pattern for ch in ("*", "?", "["))
+    globs = [f"--glob=!{name}" for name in (*PRIVATE_DIRS, *SKIP)]
+    files = paths_from("rg", "--files", "--hidden", "--null", *globs)
+    if args.dirty:
+        dirty = paths_from("git", "ls-files", "-z", "-m", "-o", "--exclude-standard")
+        dirty |= paths_from("git", "diff", "--cached", "--name-only", "--relative", "-z")
+        files &= dirty
 
-
-def normalize_rel(raw: str) -> str:
-    """Normalize a path or glob relative to CWD without resolving symlinks on globs."""
-    while raw.startswith("./"):
-        raw = raw[2:]
-    clean = raw.rstrip("/")
-    if not clean:
-        return "."
-    if is_glob(clean):
-        return clean
-    try:
-        resolved = Path(clean).resolve()
-        cwd = Path.cwd().resolve()
-        rel = str(resolved.relative_to(cwd))
-        return "." if rel == "" else rel
-    except ValueError:
-        return os.path.relpath(clean, Path.cwd())
-
-
-def expand_include_glob(pattern: str) -> GlobList:
-    """Convert an include glob (e.g. packages/**/*.py) into ripgrep glob flags."""
-    clean = normalize_rel(pattern)
-    if clean.endswith("/**") or clean.endswith("/*"):
-        return [f"--glob={clean}"]
-    return (
-        [f"--glob={clean}", f"--glob=**/{clean}"]
-        if "/" not in clean
-        else [f"--glob={clean}"]
-    )
-
-
-def expand_exclude(pattern: str) -> GlobList:
-    """Expand a user exclusion pattern into ripgrep glob flags."""
-    clean = pattern.lstrip("!").rstrip("/")
-    if not clean:
-        return []
-    clean = normalize_rel(clean)
-
-    if is_glob(clean) and "/" in clean:
-        return [f"--glob=!{clean}", f"--glob=!{clean}/**"]
-
-    return [
-        f"--glob=!{clean}",
-        f"--glob=!{clean}/**",
-        f"--glob=!**/{clean}",
-        f"--glob=!**/{clean}/**",
-    ]
-
-
-def parse_args(argv: Sequence[str] | None = None) -> Config:
-    parser = argparse.ArgumentParser(
-        prog="catai",
-        description="Collect files in XML tags for LLM context.",
-        epilog=EXAMPLES,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument(
-        "targets",
-        nargs="*",
-        help="Files, directories, globs, or '!exclude' globs",
-    )
-    parser.add_argument(
-        "-x",
-        "--exclude",
-        action="append",
-        default=[],
-        metavar="PATTERN",
-        help="Exclude folder or file glob (repeatable)",
-    )
-    parser.add_argument(
-        "-d",
-        "--dirty",
-        action="store_true",
-        help="Only git modified & untracked files",
-    )
-    parser.add_argument(
-        "-i",
-        "--interactive",
-        action="store_true",
-        help="Interactive fzf file picker",
-    )
-    parser.add_argument(
-        "-y",
-        "--yazi",
-        action="store_true",
-        help="Interactive Yazi file/folder chooser",
-    )
-    parser.add_argument(
-        "--print-cmd",
-        action="store_true",
-        help="Print selected command instead of executing (used by zsh print -z)",
-    )
-
-    parser.add_argument("--command-fd", type=int, help=argparse.SUPPRESS)
-    ns = parser.parse_args(argv)
-
-    exclusions = ns.exclude + [t[1:] for t in ns.targets if t.startswith("!")]
-    targets = [t for t in ns.targets if not t.startswith("!")]
-    exclude_globs = [f"--glob={g}" for g in DEFAULT_IGNORES]
-    for pattern in exclusions:
-        exclude_globs.extend(expand_exclude(pattern))
-
-    return Config(
-        targets=targets,
-        exclude_globs=exclude_globs,
-        dirty=ns.dirty,
-        interactive=ns.interactive,
-        yazi=ns.yazi,
-        exclusions=exclusions,
-        command_fd=ns.command_fd,
-        print_cmd=ns.print_cmd,
-    )
-
-
-def run_lines(cmd: Sequence[str]) -> list[str]:
-    """Run a command and return non-empty stdout lines."""
-    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    return [line.removeprefix("./") for line in res.stdout.splitlines() if line]
-
-
-def run_nul(cmd: Sequence[str]) -> list[str]:
-    """Run a command with NUL-separated output (git -z) and return the entries."""
-    res = subprocess.run(cmd, capture_output=True, check=False)
-    return [os.fsdecode(entry) for entry in res.stdout.split(b"\0") if entry]
-
-
-def is_text_file(path: str) -> bool:
-    """True for a non-empty file with no NUL byte in its first 8000 bytes (git's heuristic)."""
-    try:
-        with open(path, "rb") as f:
-            head = f.read(8000)
-    except OSError:
-        return False
-    return bool(head) and b"\0" not in head
-
-
-def is_credential_path(path: str) -> bool:
-    """Also check parents beyond the root of the ripgrep walk."""
-    absolute = Path(os.path.abspath(path))
-    return absolute.name.endswith(".token") or any(
-        part in CREDENTIAL_DIRS for part in absolute.parts
-    )
-
-
-def resolve_candidate_files(targets: PathList, exclude_globs: GlobList) -> PathList:
-    """Resolve any mix of directories, explicit files, and globs while honoring .gitignore and -x."""
-    if not targets:
-        files = run_lines(
-            ["rg", "--files", "--hidden", "--sort", "path", *exclude_globs]
-        )
-        return [path for path in files if not is_credential_path(path)]
-
-    include_globs: GlobList = []
-    dirs: PathList = []
-    explicit_files: set[str] = set()
-
-    for raw in targets:
-        norm = normalize_rel(raw)
-        if is_glob(norm):
-            include_globs.extend(expand_include_glob(norm))
-        else:
-            p = Path(norm)
-            if p.is_dir():
-                dirs.append(norm)
-            elif p.is_file():
-                explicit_files.add(norm)
-            else:
-                # Fallback in case of non-existent path or partial pattern
-                include_globs.extend(expand_include_glob(norm))
-
-    # Positive rg globs override ignore files. Intersect their results with a
-    # separate, ignore-aware walk, including when an ignored directory is named.
-    walk = ["rg", "--files", "--hidden", "--sort", "path"]
-    allowed = set(run_lines([*walk, *exclude_globs]))
-    matched = explicit_files & allowed
-    if include_globs:
-        matched.update(allowed.intersection(run_lines([*walk, *include_globs, *exclude_globs])))
-
-    local_dirs = [d for d in dirs if d != ".." and not d.startswith("../")]
-    if local_dirs:
-        prefixes = tuple(d + "/" for d in local_dirs)
-        matched.update(f for f in allowed if "." in local_dirs or f.startswith(prefixes))
-
-    # Sibling targets fall outside the current directory walk.
-    outside_dirs = [d for d in dirs if d not in local_dirs]
-    if outside_dirs:
-        matched.update(run_lines([*walk, *exclude_globs, "--", *outside_dirs]))
-    outside_files = {f for f in explicit_files if f.startswith("../")}
-    for parent in {os.path.dirname(f) for f in outside_files}:
-        siblings = run_lines([*walk, *exclude_globs, "--max-depth", "1", "--", parent])
-        matched.update(outside_files.intersection(siblings))
-
-    return sorted(path for path in matched if not is_credential_path(path))
-
-
-def pick_with_fzf(cfg: Config) -> PathList:
-    all_files = resolve_candidate_files(cfg.targets, cfg.exclude_globs)
-    if not all_files:
-        return []
-
-    preview = "bat --color=always {} 2>/dev/null || cat {}"
-    proc = subprocess.run(
-        ["fzf", "-m", "--preview", preview],
-        input="\n".join(all_files),
-        stdout=subprocess.PIPE,
-        text=True,
-        check=False,
-    )
-    return [line for line in proc.stdout.splitlines() if line]
-
-
-def pick_with_yazi(cfg: Config) -> PathList:
-    with tempfile.NamedTemporaryFile(prefix="yazi-chooser.", delete=False) as tmp:
-        tmp_path = Path(tmp.name)
-
-    try:
-        plain_paths = [normalize_rel(t) for t in cfg.targets if not is_glob(t)]
-        subprocess.run(
-            ["yazi", f"--chooser-file={tmp_path}", *plain_paths], check=False
-        )
-        if not tmp_path.exists() or tmp_path.stat().st_size == 0:
-            return []
-        raw_picked = [
-            line for line in tmp_path.read_text(encoding="utf-8").splitlines() if line
-        ]
-        picked = (normalize_rel(path) for path in raw_picked)
-        return [path for path in picked if not is_credential_path(path)]
-    finally:
-        tmp_path.unlink(missing_ok=True)
-
-
-def collect_files(cfg: Config, target_paths: PathList) -> PathList:
-    """Return matched non-empty text files while strictly respecting .gitignore and -x."""
-    candidates = resolve_candidate_files(target_paths, cfg.exclude_globs)
-    if not candidates:
-        return []
-
-    if cfg.dirty:
-        # -z: names verbatim (no "\303\270" quoting); paths relative to CWD
-        dirty_files = set(
-            run_nul(["git", "ls-files", "-z", "-m", "-o", "--exclude-standard"])
-        )
-        # staged files (e.g. a new file after git add) that ls-files -m misses
-        dirty_files.update(
-            run_nul(["git", "diff", "--cached", "--name-only", "--relative", "-z"])
-        )
-        candidates = [f for f in candidates if f in dirty_files]
-        if not candidates:
-            return []
-
-    # Keep non-empty text files. Not rg: it searches binaries named on the command line.
-    return [f for f in candidates if is_text_file(f)]
-
-
-def dump_output(files: PathList) -> None:
-    out = sys.stdout
-    for filepath in files:
-        path = Path(filepath)
-        escaped_path = escape(filepath, {'"': "&quot;"})
-        out.write(f'<file path="{escaped_path}">\n')
-        out.flush()
-        try:
-            with path.open("rb") as f:
-                shutil.copyfileobj(f, sys.stdout.buffer)
-            if path.stat().st_size > 0:
-                with path.open("rb") as f:
-                    f.seek(-1, os.SEEK_END)
-                    if f.read(1) != b"\n":
-                        out.write("\n")
-        except OSError as exc:
-            sys.stderr.write(f"Error reading {filepath}: {exc}\n")
-        out.write("</file>\n\n")
-
-
-def main() -> int:
-    cfg = parse_args()
-
-    if cfg.interactive or cfg.yazi:
-        picked = pick_with_yazi(cfg) if cfg.yazi else pick_with_fzf(cfg)
-        if not picked:
-            return 1
-        if cfg.print_cmd or cfg.command_fd is not None:
-            args = ["catai"]
-            if cfg.dirty:
-                args.append("--dirty")
-            args.extend(f"--exclude={pattern}" for pattern in cfg.exclusions)
-            args.append("--")
-            args.extend("./" + p if p.startswith("!") else p for p in picked)
-            cmd = shlex.join(args)
-            if cfg.command_fd is None or cfg.print_cmd:
-                print(cmd)
-            else:
-                with os.fdopen(cfg.command_fd, "w", closefd=False) as stream:
-                    print(cmd, file=stream)
-            return 0
-        files = collect_files(cfg, picked)
-    else:
-        files = collect_files(cfg, cfg.targets)
-
-    if not files:
-        msg = (
-            "No dirty or untracked files found."
-            if cfg.dirty
-            else "No matching text files found."
-        )
-        sys.stderr.write(f"{msg}\n")
-        return 1
-
-    dump_output(files)
-    return 0
+    out = sys.stdout.buffer
+    written = 0
+    for path in sorted(files):
+        full = cwd / path
+        if targets and not any(full.is_relative_to(target) for target in targets):
+            continue
+        if PRIVATE_DIRS.intersection(full.parts) or path.is_symlink() or not path.is_file():
+            continue
+        with path.open("rb") as src:
+            head = src.read(8000)
+            if not head or b"\0" in head:
+                continue
+            out.write(os.fsencode(f"<file path={quoteattr(str(path))}>\n"))
+            out.write(head)
+            shutil.copyfileobj(src, out)
+            src.seek(-1, os.SEEK_END)
+            if src.read(1) != b"\n":
+                out.write(b"\n")
+        out.write(b"</file>\n\n")
+        written += 1
+    if not written:
+        sys.exit("No matching text files found.")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        main()
+    except OSError as error:
+        sys.exit(str(error))
