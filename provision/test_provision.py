@@ -260,7 +260,7 @@ def check_tables(home: Path) -> None:
         """
 from tables import CLEANUP, HOSTS, PACKAGES, PINS, TABLES, UNITS, packages_for
 assert set(PINS) <= set(HOSTS)
-assert list(TABLES) == ["hosts", "packages", "pins", "units", "cleanup"]
+assert list(TABLES) == ["shared", "hosts", "packages", "pins", "units", "cleanup"]
 used = [group for groups in HOSTS.values() for group in groups]
 for group in used + list(UNITS.values()):
     assert group in PACKAGES, group
@@ -272,6 +272,17 @@ for host in HOSTS:
     assert (Path(paths.DOTFILES) / f"custom-{host}").is_dir(), host
     assert not packages_for(host) & set(CLEANUP), "installed and cleaned up"
 assert all(isinstance(reason, str) for reason in CLEANUP.values())
+assert set(tables.SHARED) == set(PACKAGES) - set(used)
+for groups in HOSTS.values():
+    if "docker" in groups:
+        groups.remove("docker")
+assert all("docker" not in tables.groups_for(host) for host in HOSTS)
+try:
+    tables.validate_groups()
+except ValueError as error:
+    assert "unassigned" in str(error) and "docker" in str(error)
+else:
+    raise AssertionError("unassigned group went unnoticed")
 """,
     )
 
