@@ -42,6 +42,9 @@ def steps_for(host: str) -> dict[str, Callable]:
 def main() -> None:
     flags = (tyro.conf.FlagCreatePairsOff,)
     given = tyro.cli(Args, description=__doc__, config=flags)
+    if "--only" in sys.argv[1:] and not given.only:
+        print("error: --only requires at least one step", file=sys.stderr)
+        sys.exit(2)
     vars(args).update(vars(given))  # the other modules hold this object
     if HOSTNAME not in HOSTS:
         sys.exit(f"unknown host {HOSTNAME}: add it to hosts.toml")

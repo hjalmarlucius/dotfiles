@@ -268,6 +268,8 @@ def check_main(home: Path) -> None:
         ("sl3", [], False, normal[:2], "0"),
         ("sl3", ["--only", "system", "links"], True, ["link_all", "set_up"], "0"),
         ("sl3", ["--only", "drift"], True, ["list_drift"], "0"),
+        ("sl3", ["--only"], True, [], "2"),
+        ("sl3", ["--only", "--overwrite"], True, [], "2"),
         ("sl3", ["--only", "nonsense"], True, [], "2"),
         ("droneship", ["--only", "unlock"], True, ["check_unlock"], "0"),
         ("sl3", ["--only", "unlock"], True, [], "0"),
