@@ -160,7 +160,7 @@ COPY = """
 at = Path.home()
 copies.tracked = lambda source: [Path(str(at / "new")[1:])]
 gate.run = lambda *cmd: print("RUN", *cmd)
-gate.confirm = lambda question: "install" in question and yes
+gate.confirm = lambda question: print(question) or yes
 copies.copy_system_files(at / "src")
 """
 
@@ -171,6 +171,15 @@ def check_copies(home: Path) -> None:
     source.write_text("x")
     assert "RUN" not in in_child(home, "yes = False\n" + COPY)
     assert "RUN sudo install" in in_child(home, "yes = True\n" + COPY)
+    target = home / "new"
+    target.write_text("x")
+    source.chmod(0o755)
+    target.chmod(0o644)
+    declined = in_child(home, "yes = False\n" + COPY)
+    assert "from 644 to 755?" in declined and "RUN" not in declined
+    assert "RUN sudo install -D -m 755" in in_child(home, "yes = True\n" + COPY)
+    target.chmod(0o755)
+    assert not in_child(home, "yes = True\n" + COPY)
 
 
 def check_skips(home: Path) -> None:
