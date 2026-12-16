@@ -328,6 +328,13 @@ TEST_KEY = """
 import base64
 blob = bytes.fromhex("0000000b") + b"ssh-ed25519" + bytes.fromhex("00000020") + bytes(range(32))
 key = "ssh-ed25519 " + base64.b64encode(blob).decode() + " example"
+unsupported = [
+    option + " " + key for option in (
+        'permitlisten="localhost:8080"', 'permitlisten="65536"',
+        'permitopen="localhost"', 'no-pty,permitopen="localhost:80"',
+        'command="false"',
+    )
+]
 """
 
 
@@ -342,11 +349,12 @@ assert unlock.has_unlock_keys() is False
 unlock.UNLOCK_KEYS.write_text("existing")
 unlock.same = lambda *args: True
 gate.read_as_root = lambda *cmd: text
-for text in ("# only comments\n", "bad data", "ssh-ed25519 AAAAC3Nz", "junk " + key):
+for text in ("# only comments\n", "bad data", "ssh-ed25519 AAAAC3Nz", "junk " + key, *unsupported):
     assert unlock.has_unlock_keys() is False
-text = "no-agent-forwarding " + key
+accepted = "no-agent-forwarding,no-port-forwarding " + key
+text = "\n".join([*unsupported, accepted])
 assert unlock.has_unlock_keys() is True
-assert list(unlock.usable_keys(text))[0][1][1] == text
+assert [line for _, (_, line) in unlock.usable_keys(text)] == [accepted]
 options.args.only = ("unlock",)
 text = "invalid\n" + key
 assert unlock.has_unlock_keys() is True
@@ -361,6 +369,14 @@ def denied(*cmd):
 gate.read_as_root = denied
 assert unlock.has_unlock_keys() is None
 assert unlock.UNLOCK_KEYS.read_text() == "existing"
+# An unavailable optional root file must not hide valid user keys.
+own = Path.home() / ".ssh/authorized_keys"
+own.parent.mkdir()
+own.write_text(accepted)
+gate.choose = lambda question, options: list(options)
+gate.run = lambda *cmd: True
+unlock.write_as_root = lambda path, data: data == accepted + "\n"
+assert unlock.add_unlock_keys()
 """,
     )
 
@@ -474,8 +490,11 @@ files["etc/shells"] = "/bin/sh\n# /bin/bash\n/usr/bin/bash\n"
 assert unlock.image_ok("test") is False
 files["etc/shells"] += "/bin/bash\n"
 assert unlock.image_ok("test") is True
-wanted = files["root/.ssh/authorized_keys"] = "ssh-ed25519 AAAAC3Nz"
-assert unlock.image_ok("test") is False  # identical malformed keys
+for wanted in ("ssh-ed25519 AAAAC3Nz", *unsupported):
+    files["root/.ssh/authorized_keys"] = wanted
+    assert unlock.image_ok("test") is False
+wanted = files["root/.ssh/authorized_keys"] = "\n".join([*unsupported, key])
+assert unlock.image_ok("test") is True
 wanted = files["root/.ssh/authorized_keys"] = key
 bash = entries.pop()
 assert unlock.image_ok("test") is False  # an allowed shell must also exist

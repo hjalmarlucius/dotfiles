@@ -39,12 +39,9 @@ def key_lines(text: str) -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
-# ssh-keygen checks the key blob but accepts arbitrary leading options.
-# Dropbear ignores lines with options it does not recognize.
-OPTION = (
-    r'(?:restrict|no-(?:port-forwarding|agent-forwarding|X11-forwarding|pty)|'
-    r'(?:command|permitopen|permitlisten)="(?:[^"\\]|\\.)+")'
-)
+# Only count simple Dropbear flags. ssh-keygen cannot verify forwarding
+# arguments or whether a forced command allows the disk to be unlocked.
+OPTION = r"(?:restrict|no-(?:port-forwarding|agent-forwarding|X11-forwarding|pty))"
 PUBLIC_KEY = re.compile(
     rf"(?:{OPTION}(?:,{OPTION})*\s+)?"
     r"((?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|"
