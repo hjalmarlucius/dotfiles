@@ -13,6 +13,36 @@ def limit_output():
 
 
 class CataiTest(unittest.TestCase):
+    def test_repeated_exclusions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (
+                "src/main.ts", "src/lib/main.test.ts", "src/lib/legacy/old.ts",
+                "src/lib/build/output.ts", "src/.env", "other/main.ts",
+            ):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("code")
+            result = subprocess.check_output(
+                [CATAI, "-x", "legacy/", "src", "--exclude=*.test.ts", "-x", "./lib/build"],
+                cwd=root,
+            )
+            self.assertEqual(result, b'<file path="src/main.ts">\ncode\n</file>\n\n')
+
+    def test_path_glob_with_dirty_filter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            for name in ("src/sub/test.py", "other/src/test.py", "ignored.py"):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("code")
+            (root / ".git/info/exclude").write_text("ignored.py\n")
+            result = subprocess.check_output(
+                [CATAI, "-d", "-x", "src/**/test.py"], cwd=root,
+            )
+            self.assertEqual(result, b'<file path="other/src/test.py">\ncode\n</file>\n\n')
+
     def test_skips_redirected_output_and_hard_links(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

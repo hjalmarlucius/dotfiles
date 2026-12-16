@@ -24,10 +24,22 @@ def paths_from(*cmd, allowed_codes=(0,)):
     return {Path(os.fsdecode(name)) for name in result.stdout.split(b"\0") if name}
 
 
+def exclusion(pattern):
+    pattern = os.path.relpath(pattern.lstrip("!"))
+    # Literal paths match at any depth. Globs containing a slash start at cwd.
+    if "/" in pattern and not any(char in pattern for char in "*?["):
+        return f"**/{pattern}"
+    return pattern
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", type=Path, help="files or folders under the current directory")
     parser.add_argument("-d", "--dirty", action="store_true", help="only staged, modified or untracked files")
+    parser.add_argument(
+        "-x", "--exclude", action="append", type=exclusion, default=[], metavar="PATTERN",
+        help="exclude a file, directory or quoted glob (repeatable, e.g. -x legacy -x '*.test.ts')",
+    )
     args = parser.parse_intermixed_args()
 
     cwd = Path.cwd()
@@ -36,7 +48,7 @@ def main():
         if not target.is_relative_to(cwd) or not target.exists():
             parser.error(f"expected a file or folder under {cwd}: {target}")
 
-    globs = [f"--glob=!{name}" for name in (*PRIVATE_DIRS, *SKIP)]
+    globs = [f"--glob=!{name}" for name in (*PRIVATE_DIRS, *SKIP, *args.exclude)]
     # rg reports unreadable directories on stderr, even outside a selection.
     # Keep the readable matches for explicit paths. A full dump must be complete.
     codes = (0, 1, 2) if targets and cwd not in targets else (0, 1)
