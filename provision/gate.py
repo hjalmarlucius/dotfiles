@@ -4,6 +4,7 @@ In a dry run, audit() stops whatever does not."""
 
 import os
 import shlex
+import stat
 import subprocess
 import sys
 from collections.abc import Callable
@@ -35,6 +36,18 @@ warned: list[str] = []
 failed: list[str] = []
 
 
+def key_fingerprint(public_key: str) -> str | None:
+    """Let OpenSSH validate one public key, without putting it in argv or logs."""
+    result = subprocess.run(
+        ("ssh-keygen", "-l", "-f", "-"),
+        input=public_key + "\n", capture_output=True, text=True, check=False,
+    )
+    if result.returncode == 255:  # invalid public key
+        return None
+    result.check_returncode()
+    return result.stdout.split()[1]
+
+
 def is_query(cmd) -> bool:
     return any(tuple(cmd[: len(allowed)]) == allowed for allowed in QUERIES)
 
@@ -42,6 +55,9 @@ def is_query(cmd) -> bool:
 def audit(event: str, info: tuple) -> None:
     """Audit hook for dry runs: refuse whatever could change something."""
     if event == "open":
+        # subprocess wraps a pipe descriptor for ssh-keygen's standard input.
+        if isinstance(info[0], int) and stat.S_ISFIFO(os.fstat(info[0]).st_mode):
+            return
         refuse = info[2] & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC)
     elif event == "subprocess.Popen":
         refuse = not is_query(info[1])

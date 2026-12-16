@@ -27,6 +27,7 @@ CHANGES |= {"call", "check_call", "check_output", "Popen", "run", "system"}
 BUILTINS = {"open", "input", "exec", "eval", "__import__"}
 GATES = {
     "query",
+    "key_fingerprint",
     "read_as_root",
     "do",
     "confirm",
@@ -322,7 +323,49 @@ FAILED: 1
     assert "nothing to do" in in_child(home, "summary.print_summary()")
 
 
-UNLOCK = """
+# Synthetic public key wire data. No private key is generated or stored.
+TEST_KEY = """
+import base64
+blob = bytes.fromhex("0000000b") + b"ssh-ed25519" + bytes.fromhex("00000020") + bytes(range(32))
+key = "ssh-ed25519 " + base64.b64encode(blob).decode() + " example"
+"""
+
+
+def check_unlock_keys(home: Path) -> None:
+    in_child(
+        home,
+        TEST_KEY + r"""
+unlock.UNLOCK_KEYS = Path.home() / "keys"
+assert unlock.has_unlock_keys() is False
+unlock.UNLOCK_KEYS.touch()
+assert unlock.has_unlock_keys() is False
+unlock.UNLOCK_KEYS.write_text("existing")
+unlock.same = lambda *args: True
+gate.read_as_root = lambda *cmd: text
+for text in ("# only comments\n", "bad data", "ssh-ed25519 AAAAC3Nz", "junk " + key):
+    assert unlock.has_unlock_keys() is False
+text = "no-agent-forwarding " + key
+assert unlock.has_unlock_keys() is True
+assert list(unlock.usable_keys(text))[0][1][1] == text
+options.args.only = ("unlock",)
+text = "invalid\n" + key
+assert unlock.has_unlock_keys() is True
+for text in (None, ""):
+    def unexpected():
+        sys.exit("offered to overwrite unreadable keys")
+    gate.confirm = lambda question: True
+    assert not unlock.item("keys", unlock.has_unlock_keys(), unexpected)
+    assert gate.failed
+def denied(*cmd):
+    raise subprocess.CalledProcessError(1, cmd)
+gate.read_as_root = denied
+assert unlock.has_unlock_keys() is None
+assert unlock.UNLOCK_KEYS.read_text() == "existing"
+""",
+    )
+
+
+UNLOCK = TEST_KEY + """
 import pathlib
 at = Path.home()
 unlock.CRYPT_CONF = Path("conf")  # a relative path: / and the checkout hold it
@@ -335,7 +378,7 @@ gate.run = lambda *cmd, text=None: (planned.append((cmd[:2], text)), True)[1]
 unlock.install = lambda packages: planned.append("install") or True
 gate.query = lambda *cmd, **options: ""
 gate.read_as_root = lambda *cmd: (
-    "ssh-ed25519 AAAAC3Nz me" if cmd[0] == "cat" and cmd[1].startswith("/root") else ""
+    key if cmd[0] == "cat" and cmd[1].startswith("/root") else ""
 )
 gate.choose = lambda question, options: []
 gate.confirm = lambda question: True
@@ -403,12 +446,12 @@ assert (("sudo", "reinstall-kernels"), None) in planned
 def check_unlock_image(home: Path) -> None:
     in_child(
         home,
-        r"""
+        TEST_KEY + r"""
 files = {
     "usr/bin/dropbear": "",
     "etc/dropbear/dropbear_ed25519_host_key": "",
     "etc/crypt-ssh.conf": "dropbear_port='222'\ndropbear_ed25519_fingerprint='test-fingerprint'",
-    "root/.ssh/authorized_keys": "test-key",
+    "root/.ssh/authorized_keys": key,
     "etc/passwd": "root:x:0:0::/root:/bin/bash\n",
 }
 gate.query = lambda *cmd: "256 test-fingerprint"
@@ -418,18 +461,22 @@ entries = [
 ]
 def read(*cmd):
     if cmd[0] == "cat":
-        return "test-key"
+        return wanted
     if "--file" in cmd:
         return files.get(cmd[-1], "")
     listing = [f"-rw-r--r-- 1 root root 0 Jan 1 00:00 {name}" for name in files]
     return "\n".join(listing + entries)
 gate.read_as_root = read
+wanted = key
 entries.append("-rwxr-xr-x 1 root root 42 Jan 1 00:00 usr/bin/bash")
 assert unlock.image_ok("test") is False  # matching keys, bash absent from the fallback list
 files["etc/shells"] = "/bin/sh\n# /bin/bash\n/usr/bin/bash\n"
 assert unlock.image_ok("test") is False
 files["etc/shells"] += "/bin/bash\n"
 assert unlock.image_ok("test") is True
+wanted = files["root/.ssh/authorized_keys"] = "ssh-ed25519 AAAAC3Nz"
+assert unlock.image_ok("test") is False  # identical malformed keys
+wanted = files["root/.ssh/authorized_keys"] = key
 bash = entries.pop()
 assert unlock.image_ok("test") is False  # an allowed shell must also exist
 entries.append(bash.replace("-rwxr-xr-x", "-rw-r--r--"))

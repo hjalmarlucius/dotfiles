@@ -1,9 +1,8 @@
 """SSH unlock of the encrypted disk: mothership and droneship."""
 
-import base64
-import hashlib
 import os
 import re
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -40,33 +39,55 @@ def key_lines(text: str) -> list[str]:
     return [line for line in lines if line and not line.startswith("#")]
 
 
-def has_unlock_keys() -> bool:
-    """Whether a key may unlock. The size says enough once the conf is in place."""
-    if not UNLOCK_KEYS.exists() or UNLOCK_KEYS.stat().st_size == 0:
+# ssh-keygen checks the key blob but accepts arbitrary leading options.
+# Dropbear ignores lines with options it does not recognize.
+OPTION = (
+    r'(?:restrict|no-(?:port-forwarding|agent-forwarding|X11-forwarding|pty)|'
+    r'(?:command|permitopen|permitlisten)="(?:[^"\\]|\\.)+")'
+)
+PUBLIC_KEY = re.compile(
+    rf"(?:{OPTION}(?:,{OPTION})*\s+)?"
+    r"((?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|"
+    r"sk-(?:ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com)\s+\S+)(?:\s+(.*))?"
+)
+
+
+def usable_keys(text: str):
+    for line in key_lines(text):
+        match = PUBLIC_KEY.fullmatch(line)
+        if match and (fingerprint := gate.key_fingerprint(match[1])):
+            yield fingerprint, (match[2] or "", line)
+
+
+def has_unlock_keys() -> bool | None:
+    """Unknown is not permission to replace an unreadable file."""
+    try:
+        size = UNLOCK_KEYS.stat().st_size
+    except FileNotFoundError:
         return False
-    if args.dry_run or (
-        "unlock" not in args.only
-        and same(CUSTOM / "ROOT" / CRYPT_CONF, "/" / CRYPT_CONF)
-    ):
-        return True
-    return bool(key_lines(gate.read_as_root("cat", str(UNLOCK_KEYS)) or ""))
-
-
-PUBLIC_KEY = re.compile(r"(?:ssh|ecdsa|sk)-\S+ +(AAAA[\w+/=]+) *(.*)")
+    if not size:
+        return False
+    try:
+        text = gate.read_as_root("cat", str(UNLOCK_KEYS))
+    except subprocess.CalledProcessError:
+        text = None
+    if not text:
+        if not args.dry_run:
+            gate.failed.append(f"could not read {UNLOCK_KEYS}")
+        return None
+    return any(usable_keys(text))
 
 
 def add_unlock_keys() -> bool:
     """Let the owner pick from the keys that may log in as root or as the user."""
-    texts = [gate.read_as_root("cat", "/root/.ssh/authorized_keys") or ""]
+    try:
+        root = gate.read_as_root("cat", "/root/.ssh/authorized_keys")
+    except subprocess.CalledProcessError:
+        gate.warn("could not read root's optional authorized keys")
+        root = None
     own = HOME / ".ssh/authorized_keys"
-    if own.exists():
-        texts.append(own.read_text())
-    keys = {}
-    for line in key_lines("\n".join(texts)):
-        if found := PUBLIC_KEY.search(line):
-            digest = hashlib.sha256(base64.b64decode(found[1] + "==")).digest()
-            fingerprint = "SHA256:" + base64.b64encode(digest).decode().rstrip("=")
-            keys[fingerprint] = (found[2], line)
+    texts = [root or "", own.read_text() if own.exists() else ""]
+    keys = dict(usable_keys("\n".join(texts)))
     if not keys:
         gate.warn("no public keys found to choose from; see manual.md")
         return False
@@ -189,7 +210,7 @@ def image_ok(version: str) -> bool | None:
         and "dropbear_port='222'" in conf
         and bool(fingerprint)
         and fingerprint[0] in conf
-        and bool(key_lines(wanted))
+        and any(usable_keys(wanted))
         and key_lines(keys) == key_lines(wanted)
         and root_shell_allowed(image, listing)
     )
