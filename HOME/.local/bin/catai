@@ -17,10 +17,9 @@ SKIP = (
 )
 
 
-def paths_from(*cmd):
+def paths_from(*cmd, allowed_codes=(0,)):
     result = subprocess.run(cmd, stdout=subprocess.PIPE)
-    # rg --files returns 1 when the search is empty.
-    if result.returncode and not (cmd[0] == "rg" and result.returncode == 1):
+    if result.returncode not in allowed_codes:
         raise SystemExit(result.returncode)
     return {Path(os.fsdecode(name)) for name in result.stdout.split(b"\0") if name}
 
@@ -29,7 +28,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", type=Path, help="files or folders under the current directory")
     parser.add_argument("-d", "--dirty", action="store_true", help="only staged, modified or untracked files")
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
 
     cwd = Path.cwd()
     targets = {Path(os.path.abspath(p)) for p in args.paths}
@@ -38,7 +37,10 @@ def main():
             parser.error(f"expected a file or folder under {cwd}: {target}")
 
     globs = [f"--glob=!{name}" for name in (*PRIVATE_DIRS, *SKIP)]
-    files = paths_from("rg", "--files", "--hidden", "--null", *globs)
+    # rg reports unreadable directories on stderr, even outside a selection.
+    # Keep the readable matches for explicit paths. A full dump must be complete.
+    codes = (0, 1, 2) if targets and cwd not in targets else (0, 1)
+    files = paths_from("rg", "--files", "--hidden", "--null", *globs, allowed_codes=codes)
     if args.dirty:
         dirty = paths_from("git", "ls-files", "-z", "-m", "-o", "--exclude-standard")
         dirty |= paths_from("git", "diff", "--cached", "--name-only", "--relative", "-z")
@@ -48,7 +50,7 @@ def main():
     written = 0
     for path in sorted(files):
         full = cwd / path
-        if targets and not any(full.is_relative_to(target) for target in targets):
+        if targets and full not in targets and targets.isdisjoint(full.parents):
             continue
         if PRIVATE_DIRS.intersection(full.parts) or path.is_symlink() or not path.is_file():
             continue
