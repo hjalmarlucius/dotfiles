@@ -59,7 +59,7 @@
         "format": "Systemd ✗ {nr_failed}",
         "system": true, // Monitor failed systemwide units.
         "user": true, // Monitor failed user units.
-        "on-click": "footclient --app-id floating_shell --window-size-chars 250x45 -e sh -c '{ echo \"Failed system units\"; systemctl --system --failed --full --no-pager status && echo None; echo; echo \"Failed user units\"; systemctl --user --failed --full --no-pager status && echo None; } 2>&1 | less -R'"
+        "on-click": "footclient --app-id floating_shell --window-size-chars 140x42 -e ~/.config/waybar/failed-units"
     },
 
 // Configuration - modules-right

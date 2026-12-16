@@ -1,0 +1,40 @@
+#!/bin/bash
+# The first two fields of each selectable row are the manager and unit name.
+list_failures() {
+    local scope units unit description found=false
+    for scope in system user; do
+        if ! units=$(systemctl "--$scope" --failed --plain --full --no-legend --no-pager list-units 2>&1); then
+            printf 'Error querying %s manager: %s\n' "$scope" "${units//$'\n'/ }"
+        elif [[ -n $units ]]; then
+            while read -r unit _ _ _ description; do
+                printf '%-7s %-36s %s\n' "$scope" "$unit" "$description"
+            done <<< "$units"
+        else
+            continue
+        fi
+        found=true
+    done
+    if [[ $found == false ]]; then
+        echo 'No failed units'
+    fi
+}
+
+if [[ $# -gt 0 ]]; then
+    case "$1" in
+        list) list_failures; exit ;;
+    esac
+    [[ $2 == system || $2 == user ]] || exit 0
+    case "$1" in
+        status) SYSTEMD_COLORS=1 systemctl "--$2" --no-pager --full --lines=20 status -- "$3" ;;
+        journal) journalctl "--$2" -b -u "$3" --no-pager 2>&1 | less -R +G ;;
+    esac
+    exit
+fi
+
+export FAILED_UNITS_SCRIPT="$0"
+list_failures | fzf --layout=reverse --no-sort --prompt='Failed units > ' \
+    --header='Enter: journal    Ctrl-R: refresh    Esc: close' \
+    --preview-window='down,70%,wrap' \
+    --preview='"$FAILED_UNITS_SCRIPT" status {1} {2}' \
+    --bind='enter:execute("$FAILED_UNITS_SCRIPT" journal {1} {2})' \
+    --bind='ctrl-r:reload("$FAILED_UNITS_SCRIPT" list)' >/dev/null
