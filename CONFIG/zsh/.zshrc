@@ -78,30 +78,6 @@ zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' 'r:|[._-]=** r:|=**'
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 
-# --- catai ---
-# --- catai wrapper & completion (must be AFTER compinit) ---
-catai_run() {
-  local cmd
-  # Capture just the editable picker command. File dumps and help go to stdout.
-  { cmd="$(command catai --command-fd 3 "$@" 3>&1 >&4)" } 4>&1 || return
-  if [[ -n "$cmd" ]]; then
-    print -z "$cmd"
-  fi
-}
-alias catai='noglob catai_run'
-
-_catai() {
-  _arguments -s -S \
-    '*-x[Exclude folder or file glob]:exclude pattern:_files' \
-    '*--exclude=[Exclude folder or file glob]:exclude pattern:_files' \
-    '(-d --dirty)'{-d,--dirty}'[Only git modified & untracked files]' \
-    '(-i --interactive)'{-i,--interactive}'[Interactive fzf file picker]' \
-    '(-y --yazi)'{-y,--yazi}'[Interactive Yazi chooser]' \
-    '(-h --help)'{-h,--help}'[Show help message]' \
-    '*:files or directories:_files'
-}
-compdef _catai catai_run catai
-
 # --- div plugins ---
 # autosuggestions must come before atuin
 source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
