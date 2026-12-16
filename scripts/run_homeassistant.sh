@@ -3,7 +3,7 @@ docker run -d \
     --name homeassistant \
     --privileged \
     --restart=unless-stopped \
-    -e TZ=SE \
+    -e TZ=Europe/Oslo \
     -v /home/hjalmarlucius/.config/homeassistant:/config \
     -v /run/dbus:/run/dbus:ro \
     -v /mnt/hdd1/music:/media/music \
