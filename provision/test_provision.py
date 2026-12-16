@@ -400,6 +400,54 @@ assert (("sudo", "reinstall-kernels"), None) in planned
     assert not same
 
 
+def check_unlock_image(home: Path) -> None:
+    in_child(
+        home,
+        r"""
+files = {
+    "usr/bin/dropbear": "",
+    "etc/dropbear/dropbear_ed25519_host_key": "",
+    "etc/crypt-ssh.conf": "dropbear_port='222'\ndropbear_ed25519_fingerprint='test-fingerprint'",
+    "root/.ssh/authorized_keys": "test-key",
+    "etc/passwd": "root:x:0:0::/root:/bin/bash\n",
+}
+gate.query = lambda *cmd: "256 test-fingerprint"
+entries = [
+    "lrwxrwxrwx 1 root root 7 Jan 1 00:00 bin -> usr/bin",
+    "lrwxrwxrwx 1 root root 4 Jan 1 00:00 usr/bin/sh -> bash",
+]
+def read(*cmd):
+    if cmd[0] == "cat":
+        return "test-key"
+    if "--file" in cmd:
+        return files.get(cmd[-1], "")
+    listing = [f"-rw-r--r-- 1 root root 0 Jan 1 00:00 {name}" for name in files]
+    return "\n".join(listing + entries)
+gate.read_as_root = read
+entries.append("-rwxr-xr-x 1 root root 42 Jan 1 00:00 usr/bin/bash")
+assert unlock.image_ok("test") is False  # matching keys, bash absent from the fallback list
+files["etc/shells"] = "/bin/sh\n# /bin/bash\n/usr/bin/bash\n"
+assert unlock.image_ok("test") is False
+files["etc/shells"] += "/bin/bash\n"
+assert unlock.image_ok("test") is True
+bash = entries.pop()
+assert unlock.image_ok("test") is False  # an allowed shell must also exist
+entries.append(bash.replace("-rwxr-xr-x", "-rw-r--r--"))
+assert unlock.image_ok("test") is False
+entries[-1] = bash
+files["etc/passwd"] = "other:x:1:1::/:/bin/bash\n"
+assert unlock.image_ok("test") is False
+files["etc/passwd"] = "root:x:0:0::/root:/bin/sh\n"
+files["etc/shells"] = ""
+assert unlock.image_ok("test") is False
+del files["etc/shells"]
+assert unlock.image_ok("test") is True  # /bin/sh works in older images without /etc/shells
+entries[1] = "lrwxrwxrwx 1 root root 7 Jan 1 00:00 usr/bin/sh -> /bin/sh"
+assert unlock.image_ok("test") is False
+""",
+    )
+
+
 def check_cleanup(home: Path) -> None:
     (home / ".config/helix").mkdir(parents=True)
     (home / ".config/mako").mkdir()
