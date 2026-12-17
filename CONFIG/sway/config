@@ -31,12 +31,14 @@ set $bg       #0f1414
 set $neutral  #c1cccd
 set $white    #FFFFFF
 set $dimtxt   #AAAAAA
+set $inactive #293536
 
 # class                 border      bground     text        indicator   child_border
-client.focused          $1ary       $bg         $white      $danger     $1ary
-client.focused_inactive $1ary       $bg         $dimtxt     $bg         $bg
+client.focused          $1ary       $1ary       $bg         $3ary       $1ary
+client.focused_tab_title $2ary      $2ary       $bg
+client.focused_inactive $inactive   $inactive   $neutral    $bg         $bg
 client.unfocused        $bg         $bg         $dimtxt     $bg         $bg
-client.urgent           $danger     $bg         $white      $danger     $1ary
+client.urgent           $danger     $danger     $bg         $danger     $danger
 client.placeholder      $2ary       $bg         $dimtxt     $2ary       $bg
 client.background       $bg         $bg         $neutral    $bg         $bg
 
