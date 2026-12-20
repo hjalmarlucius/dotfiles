@@ -204,6 +204,17 @@ bindsym --locked {
 # workspaces
 bindsym {
     # Switch to workspace
+    Shift+F1 workspace 1
+    Shift+F2 workspace 2
+    Shift+F3 workspace 3
+    Shift+F4 workspace 4
+    Shift+F5 workspace 5
+    Shift+F6 workspace 6
+    Shift+F7 workspace 7
+    Shift+F8 workspace 8
+    Shift+F9 workspace 9
+    Shift+F10 workspace 10
+
     $mod+1 workspace 1
     $mod+2 workspace 2
     $mod+3 workspace 3

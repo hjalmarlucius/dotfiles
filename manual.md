@@ -56,6 +56,52 @@ Run `./provision/apply.py --dry-run` again to check the remaining work. The Yazi
 and Neovim setup commands can still be listed. On mothership, check that
 `id -nG` includes `docker` and `libvirt`.
 
+### Keyboard shortcuts and Realforce setup
+
+F1–F10 select or create tmux windows. Shift+F1–F10 select Sway workspaces
+across all applications. F11 returns to the last tmux window. F12 is the
+tmux prefix. The Alt and Super shortcuts still work.
+
+To send a function key to an application, press F12, then f, then the key.
+For example, F12 f F2 opens Lazy in Neovim. F12 followed directly by
+F1–F10 still moves the window.
+
+On the Realforce, keyd can turn Caps Lock into Escape on tap and Alt on
+hold, and the main Enter key into Enter on tap and Super on hold. This
+applies system-wide, including outside Sway. The keypad Enter stays unchanged.
+
+```sh
+sudo pacman -S --needed keyd
+sudo keyd monitor
+```
+
+Press a letter on the Realforce, note its device ID and exit with Ctrl+C.
+Use the ID shown for that keypress. A USB switch may report the same ID
+for every keyboard connected through it. Check for an existing configuration
+for that device before installing.
+
+```sh
+cd ~/dotfiles
+(
+    printf 'Realforce device ID: '
+    read -r keyboard_id || exit 1
+    printf '%s\n' "$keyboard_id" | grep -Eq '^[[:xdigit:]]{4}:[[:xdigit:]]{4}(:[[:xdigit:]]+)?$' || exit 1
+    tmp=$(mktemp -d) || exit 1
+    trap 'rm -f "$tmp/realforce.conf"; rmdir "$tmp"' EXIT
+    sed "s/@DEVICE_ID@/$keyboard_id/" scripts/realforce.conf.in > "$tmp/realforce.conf" &&
+        keyd check "$tmp/realforce.conf" &&
+        sudo install -Dm644 "$tmp/realforce.conf" /etc/keyd/realforce.conf &&
+        sudo systemctl enable --now keyd &&
+        sudo keyd reload
+)
+```
+
+Test both taps, then hold Caps Lock and press h in tmux. Hold Enter for
+200 ms and press 1 to select workspace 1. If typing feels wrong, stop the
+service with `sudo systemctl stop keyd`. To undo just this mapping, run
+`sudo mv /etc/keyd/realforce.conf /etc/keyd/realforce.conf.disabled`
+and `sudo systemctl restart keyd`.
+
 ## 4. SSH unlock (mothership, droneship)
 
 Provisioning sets it up; this checks it, and offers repairs one by one. It reads files

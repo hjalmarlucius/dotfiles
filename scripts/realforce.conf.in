@@ -1,0 +1,7 @@
+[ids]
+@DEVICE_ID@
+
+[main]
+capslock = overload(alt, esc)
+# Allow Enter to overlap the next letter during fast typing.
+enter = overloadt2(meta, enter, 200)
