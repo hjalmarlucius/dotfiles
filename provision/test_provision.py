@@ -312,6 +312,7 @@ for group, names in PACKAGES.items():
     assert all(isinstance(name, str) for name in names), group
     assert len(set(names)) == len(names), group
 for host in HOSTS:
+    assert "keyd" in packages_for(host) and UNITS["keyd.service"] in tables.groups_for(host)
     assert (Path(paths.DOTFILES) / f"custom-{host}").is_dir(), host
     assert not packages_for(host) & set(CLEANUP), "installed and cleaned up"
 assert all(isinstance(reason, str) for reason in CLEANUP.values())

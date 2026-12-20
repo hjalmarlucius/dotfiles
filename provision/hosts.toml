@@ -121,6 +121,7 @@ monitors = [
 ]
 apps = ["bitwarden", "qalculate-gtk"]
 sway = [
+    "keyd",
     "xdg-terminal-exec",
     # EndeavourOS's sway edition has these; our config calls them
     "sway",
@@ -220,6 +221,7 @@ virtwin = [
 # system unit: package group
 [units]
 "bluetooth.service" = "sway"
+"keyd.service" = "sway"
 "docker.service" = "docker"
 "iscsid.service" = "k8s"
 "earlyoom.service" = "k8s"

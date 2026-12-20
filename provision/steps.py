@@ -98,6 +98,8 @@ def setup_virtwin() -> None:
 
 
 def set_up(groups: list[str]) -> None:
+    if "sway" in groups:
+        copy_system_files(DOTFILES / "shared/ROOT")
     copy_system_files(CUSTOM / "ROOT")
     if "k8s" in groups:
         copy_system_files(DOTFILES / "ROOT")
