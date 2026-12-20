@@ -56,6 +56,28 @@ Run `./provision/apply.py --dry-run` again to check the remaining work. The Yazi
 and Neovim setup commands can still be listed. On mothership, check that
 `id -nG` includes `docker` and `libvirt`.
 
+### Keyboard shortcuts on all hosts
+
+F1–F10 select or create tmux windows. Shift+F1–F10 select Sway workspaces
+across all applications. F11 returns to the last tmux window. F12 is the
+tmux prefix. The Alt and Super shortcuts still work.
+
+To send a function key to an application, press F12, then f, then the key.
+For example, F12 f F2 opens Lazy in Neovim. F12 followed directly by
+F1–F10 still moves the window.
+
+Provisioning installs keyd, copies `/etc/keyd/default.conf` and enables
+`keyd.service`. The mapping applies to all keyboards, including laptop
+keyboards and keyboards connected later, even outside Sway.
+
+Tap Caps Lock for Escape or hold it for Alt. Tap the main Enter key for
+Enter or hold it for Super. Keypad Enter stays unchanged. Test both taps,
+then hold Enter for 200 ms and press 1 to select workspace 1.
+
+Run `sudo keyd reload` after updating the configuration on an already
+running service. To temporarily restore normal typing, run
+`sudo systemctl stop keyd`.
+
 ## 4. SSH unlock (mothership, droneship)
 
 Provisioning sets it up; this checks it, and offers repairs one by one. It reads files
