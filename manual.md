@@ -74,6 +74,8 @@ Tap Caps Lock for Escape or hold it for Alt. Tap the main Enter key for
 Enter or hold it for Super. Keypad Enter stays unchanged. Test both taps,
 then hold Enter for 200 ms and press 1 to select workspace 1.
 
+Press both Shift keys to switch between the US and Norwegian layouts.
+
 Run `sudo keyd reload` after updating the configuration on an already
 running service. To temporarily restore normal typing, run
 `sudo systemctl stop keyd`.
