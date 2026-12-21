@@ -10,6 +10,7 @@ export BROWSER=/usr/bin/qutebrowser
 export HISTFILE=~/.config/zsh/history
 export HISTSIZE=200000
 export SAVEHIST=200000
+export CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1
 
 # --- aliases ---
 alias ls='eza -Ah'
