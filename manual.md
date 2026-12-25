@@ -125,7 +125,41 @@ gt auth login --host git.hjarl.com
 ```
 Verify: `gt auth status --verify`; `tea-dash` shows your pull requests.
 
-### Thunderbird on mothership
+### Thunderbird (mothership, droneship)
+
+All workstation hosts share `shared/thunderbird/user.js` (Table View, horizontal
+scrolling, Wide View layout, unthreaded new folders, disabled start page, no
+default offline IMAP download, reply on top, global search sorted by date,
+Monday week start, system timezone, new calendar dialog, and no default-client
+prompt).
+
+#### Copy a configured clean profile to another workstation
+
+Quit Thunderbird on both hosts. Copy the `dotfiles-clean` profile directory
+keeping its directory name, link `shared/thunderbird/user.js`, and register the
+copied folder with `thunderbird -P` (**Create Profile** -> **Choose Folder**),
+leaving any older profile intact until you have verified mail, calendars and
+contacts:
+
+```sh
+profile_dir="REPLACE-WITH-PROFILE-DIRECTORY"
+rsync -av --delete \
+    --exclude='ImapMail/' \
+    --exclude='global-messages-db.sqlite*' \
+    --exclude='lock' \
+    --exclude='.parentlock' \
+    --exclude='session.json*' \
+    --exclude='sessionCheckpoints.json' \
+    --exclude='user.js' \
+    "<source-host>:.thunderbird/$profile_dir/" "$HOME/.thunderbird/$profile_dir/" &&
+ln -sT -- "$HOME/dotfiles/shared/thunderbird/user.js" "$HOME/.thunderbird/$profile_dir/user.js" &&
+    thunderbird -P
+```
+
+Select the registered profile, verify mail, calendars and contacts, then make it
+the default in Profile Manager (`thunderbird -P`).
+
+#### Set up a fresh clean profile
 
 Export local address books and any local calendars from the existing profile.
 Keep that profile available for local mail, contacts, and other data while you
@@ -135,7 +169,7 @@ Note the directory shown by the wizard and close the profile manager.
 
 ```sh
 profile="$HOME/.thunderbird/REPLACE-WITH-NEW-PROFILE-DIRECTORY"
-ln -sT -- "$HOME/dotfiles/custom-mothership/thunderbird/user.js" "$profile/user.js" &&
+ln -sT -- "$HOME/dotfiles/shared/thunderbird/user.js" "$profile/user.js" &&
     thunderbird -P dotfiles-clean
 ```
 
