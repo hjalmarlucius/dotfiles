@@ -135,6 +135,11 @@ prompt).
 
 #### Copy a configured clean profile to another workstation
 
+Thunderbird stores profiles under `~/.thunderbird` if that folder already
+exists, and `~/.config/thunderbird` otherwise. Creating `~/.thunderbird` on a
+host that uses `~/.config/thunderbird` makes Thunderbird switch away from its
+XDG directory, so copy into whichever root the target host uses.
+
 Quit Thunderbird on both hosts. Copy the `dotfiles-clean` profile directory
 keeping its directory name, link `shared/thunderbird/user.js`, and register the
 copied folder with `thunderbird -P` (**Create Profile** -> **Choose Folder**),
@@ -142,6 +147,10 @@ leaving any older profile intact until you have verified mail, calendars and
 contacts:
 
 ```sh
+tb_root="$HOME/.config/thunderbird"
+[ -d "$HOME/.thunderbird" ] && tb_root="$HOME/.thunderbird"
+mkdir -p -m 700 "$tb_root"
+src_tb_root=".thunderbird"   # or .config/thunderbird if the source host uses XDG
 profile_dir="REPLACE-WITH-PROFILE-DIRECTORY"
 rsync -av --delete \
     --exclude='ImapMail/' \
@@ -151,8 +160,9 @@ rsync -av --delete \
     --exclude='session.json*' \
     --exclude='sessionCheckpoints.json' \
     --exclude='user.js' \
-    "<source-host>:.thunderbird/$profile_dir/" "$HOME/.thunderbird/$profile_dir/" &&
-ln -sT -- "$HOME/dotfiles/shared/thunderbird/user.js" "$HOME/.thunderbird/$profile_dir/user.js" &&
+    "<source-host>:$src_tb_root/$profile_dir/" "$tb_root/$profile_dir/" &&
+sed -i "s|$HOME/$src_tb_root/$profile_dir|$tb_root/$profile_dir|g" "$tb_root/$profile_dir/prefs.js" &&
+ln -sfn -- "$HOME/dotfiles/shared/thunderbird/user.js" "$tb_root/$profile_dir/user.js" &&
     thunderbird -P
 ```
 
@@ -165,11 +175,12 @@ Export local address books and any local calendars from the existing profile.
 Keep that profile available for local mail, contacts, and other data while you
 check the new one. Quit Thunderbird, run `thunderbird -P`, and use
 **Create Profile** to make a profile named `dotfiles-clean` in a new directory.
-Note the directory shown by the wizard and close the profile manager.
+Note the full directory path shown by the wizard (under `~/.thunderbird` or
+`~/.config/thunderbird`) and close the profile manager.
 
 ```sh
-profile="$HOME/.thunderbird/REPLACE-WITH-NEW-PROFILE-DIRECTORY"
-ln -sT -- "$HOME/dotfiles/shared/thunderbird/user.js" "$profile/user.js" &&
+profile="REPLACE-WITH-PROFILE-PATH-SHOWN-BY-WIZARD"
+ln -sfn -- "$HOME/dotfiles/shared/thunderbird/user.js" "$profile/user.js" &&
     thunderbird -P dotfiles-clean
 ```
 
